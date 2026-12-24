@@ -21,6 +21,8 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 
 ### Security
 
+- **Packages:** the `npm audit` findings of 2026-12-24 fixed, all but one, including Next.js 15.5.27 →
+  15.5.31.
 - **Packages:** the `npm audit` findings of 2026-10-05 fixed, including Next.js 15.1.5 → 15.5.27
   and `next-auth` beta 25 → beta 32. Nested packages are pinned with `overrides`, and `braces`
   is replaced by a copy in `vendor/braces` that limits nesting.
@@ -42,6 +44,7 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 
 ### Changed
 
+- **Node.js 24** is set in `package.json`, for CI and Vercel.
 - **Prisma 6.19,** which no longer needs the `driverAdapters` preview setting.
   ([#2](https://github.com/jstoops/prostore/pull/2))
 
