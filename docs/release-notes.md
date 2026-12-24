@@ -21,6 +21,7 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 
 ### Security
 
+- **Zod 4,** which fixes the last `npm audit` finding. ([#6](https://github.com/jstoops/prostore/pull/6))
 - **Packages:** the `npm audit` findings of 2026-12-24 fixed, all but one, including Next.js 15.5.27 →
   15.5.31. ([#5](https://github.com/jstoops/prostore/pull/5))
 - **Packages:** the `npm audit` findings of 2026-10-05 fixed, including Next.js 15.1.5 → 15.5.27
