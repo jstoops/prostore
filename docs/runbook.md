@@ -58,11 +58,7 @@ with `NEXT_PUBLIC_` is built into the pages, so anyone can read it, and changing
 
 **Before:**
 
-1. Lint, types, tests and **build** all pass on the commit. Until there is CI, run them by hand:
-
-   ```bash
-   npm ci && npm run lint && npm run test:coverage && npm run build
-   ```
+1. CI passes on the commit: Lint and types, Unit tests, and Build.
 
 2. A person has done the [UAT script](uat-script.md) on a preview of the same commit.
 3. The [security review](security-review.md) is done, and nothing critical or high is open.
@@ -164,10 +160,10 @@ See [Regular maintenance](maintenance-plan.md#regular-maintenance) in the plan.
 
 | Message | Cause | Fix |
 |---|---|---|
-| `Type 'Pool' has no properties in common with type 'PoolConfig'` | `db/prisma.ts` is written for an older `@prisma/adapter-neon` | [task 1](maintenance-plan.md#1-make-main-build-and-deploy) |
+| `Error occurred prerendering page`, with a Prisma error | a page outside the shop's layout reads the database while building | add `export const dynamic = 'force-dynamic'` to it |
 | `Neither apiKey nor config.authenticator provided` | no `STRIPE_SECRET_KEY` | set it |
 | `Missing API key. Pass it to the constructor` | no `RESEND_API_KEY` | set it |
-| `Cannot find module '@/assets/loader.gif'`, only from `tsc` | `next-env.d.ts` hasn't been made yet | run `npx next typegen`, `npm run dev` or a build first |
+| `Cannot find module '@/assets/loader.gif'`, only from `tsc` | `next-env.d.ts` hasn't been made yet | use `npm run typecheck`, which makes it |
 | Vercel doesn't deploy a push at all | `git.deploymentEnabled` is `false` in `vercel.json` | [task 1](maintenance-plan.md#1-make-main-build-and-deploy) |
 
 ### A page says that something went wrong

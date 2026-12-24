@@ -11,23 +11,22 @@ described here, in a commit or in a pull request. See
 
 ## Where things stand
 
-Checked 2026-12-24, on `2da8b51`.
+Checked 2026-12-24, with the build fix and CI in place.
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm run test:coverage`) | 147 pass, 3 skipped (they need PayPal sandbox keys) |
+| Unit tests (`npm run test:coverage`) | 148 pass, 3 skipped (they need PayPal sandbox keys) |
 | Coverage of the files it measures | 99.0% lines and statements, 94.2% branches, 97.1% functions. Minimums: 98 / 98 / 90 / 95 |
 | Lint (`npm run lint`) | clean |
-| Types (`npx tsc --noEmit`) | **fails**: `db/prisma.ts` line 14 |
-| Build (`npm run build`) | **fails** on the same error, so `main` can't be deployed |
+| Types (`npm run typecheck`) | clean |
+| Build (`npm run build`) | works, without a database |
 | Packages (`npm audit`) | **not clean**: see [task 3](#3-first-package-run) |
-| CI | none. Nothing runs these checks on a push |
+| CI (`.github/workflows/ci.yml`) | lint, types, unit tests and build, on every push. CodeQL on pull requests, `main` and weekly |
 | Browser and real-database tests | none |
 
 **What the coverage number leaves out.** It measures `lib/`, sign-in, the middleware,
 the Stripe webhook, the upload rules, the email sender and `use-toast`. It doesn't measure
-any page or component, the product form, or `db/prisma.ts`, which is how a build that fails
-went unnoticed. Prisma is replaced by a stand-in in every test, so no query, transaction
+any page or component, or `db/prisma.ts`. Prisma is replaced by a stand-in in every test, so no query, transaction
 or migration has ever been tested against PostgreSQL.
 
 ## Approach
@@ -59,13 +58,12 @@ Principles behind the fixes:
 
 ## Next steps
 
-In priority order. Tasks 1 to 3 come first because no fix can reach the site, or be
-checked automatically, until they're done.
+In priority order.
 
 | # | Task | State |
 |---|---|---|
-| 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | to do |
-| 2 | [Add CI](#2-add-ci) | to do |
+| 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | builds; turning deployments on is left |
+| 2 | [Add CI](#2-add-ci) | done, but for the ruleset on `main` |
 | 3 | [First package run](#3-first-package-run) | to do |
 | 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; fixes to do |
 | 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | to do |
@@ -76,35 +74,36 @@ checked automatically, until they're done.
 
 ### 1. Make `main` build and deploy
 
-- **Fix `db/prisma.ts`.** Since version 6.6, `PrismaNeon` takes the connection settings, not
-  a `Pool`: `new PrismaNeon({ connectionString })`. The upgrade in
-  [#2](https://github.com/jstoops/prostore/pull/2) changed the version but not the call.
-  With that error out of the way, the rest of the shop compiled and built (checked
-  2026-12-24 in a throwaway copy, against a local PostgreSQL, so not with Neon itself).
-- **Test it** with Neon: sign in and place an order on a preview deployment.
-- **Turn Vercel's deployments back on** when the build works and the security fixes are in.
-  `vercel.json` turns them off for every branch, `main` included, so that pull requests don't
-  show a failing Vercel check. Remove `git.deploymentEnabled` from it to deploy again.
+**Done: the build.**
+
+- **`db/prisma.ts`** passed a `Pool` to `PrismaNeon`, which takes the connection settings since
+  version 6.6. It didn't compile, and couldn't have connected either. Checked through Neon's
+  driver against a local PostgreSQL, reading and in a transaction. `tests/prisma.test.ts` fails
+  with the old code.
+- **The build needed the database,** because it tried the home page first. The shop's pages now
+  say that they're made for each request, as they already were.
+
+**Left:**
+
+- **Try it with Neon itself** on the first preview deployment: sign in and place an order.
+- **Turn Vercel's deployments back on** when the security fixes are in. `vercel.json` turns them
+  off for every branch, `main` included. Remove `git.deploymentEnabled` from it to deploy again.
 
 ### 2. Add CI
 
-Add `.github/workflows/ci.yml`, on each push and on pull requests to `main`:
+**Done.** [`ci.yml`](../.github/workflows/ci.yml) has three jobs, on every push and on pull
+requests to `main`: **Lint and types**, **Unit tests** (with the coverage minimums) and
+**Build**. [`codeql.yml`](../.github/workflows/codeql.yml) looks for security problems in the
+code and the workflows.
 
-1. `npm ci`
-2. `npm run lint`
-3. `npx tsc --noEmit`, after `npx next typegen` or a build, since `next-env.d.ts` isn't committed
-4. `npm run test:coverage`, which already enforces the minimums
-5. `npm run build`, with made-up settings: `STRIPE_SECRET_KEY` and `RESEND_API_KEY` must be
-   set to anything, or the build stops
+**Left:**
 
-These replace the Vercel check, which is off (see task 1). Tests against a database (task 5) and
-of the pages (task 7) get jobs of their own as they're written.
-
-Then add CodeQL (`codeql.yml`), and a ruleset on `main` that requires these checks and
-blocks force pushes. `main` has no protection today.
-
-`next lint` is deprecated and goes away in Next.js 16: move to the ESLint command with
-`npx @next/codemod@canary next-lint-to-eslint-cli .`
+- **For the maintainer:** a ruleset on `main` (Settings, Rules) that requires the three CI jobs
+  and blocks force pushes and deletion. Without it, a failing check doesn't stop a merge.
+- **More jobs** as their tests are written: a database job (task 5), and component and browser
+  jobs (task 7). `npm audit` can join once the package run (task 3) has made it clean.
+- **`next lint` is deprecated** and goes away in Next.js 16: move to the ESLint command with
+  `npx @next/codemod@canary next-lint-to-eslint-cli .`
 
 ### 3. First package run
 
@@ -262,8 +261,8 @@ why. Fix each with a test that fails without the fix.
   GHSA-vfj7-8cjw-p6xm. Drop it and its override when a fixed version is published.
 - **Versions:** `npm outdated`. Take minor and patch updates. Give each new major version its
   own pull request.
-- **Languages and platforms:** Node.js, PostgreSQL on Neon, Next.js. Nothing sets the Node.js
-  version today: add `engines` to `package.json`, and read it in CI.
+- **Languages and platforms:** Node.js, PostgreSQL on Neon, Next.js. CI uses 24. Nothing
+  sets the version Vercel uses: add `engines` to `package.json`, and read it in CI.
 - **Afterwards:** lint, types, tests **and the build**. The first upgrade (#2) passed the
   tests and broke the build.
 

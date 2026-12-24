@@ -11,12 +11,13 @@ its version, date and commit, and start a new "Unreleased" above it.
 ## Unreleased
 
 Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
-[#2](https://github.com/jstoops/prostore/pull/2), commit `2da8b51`).
+[#2](https://github.com/jstoops/prostore/pull/2)) and from 2026-12-24.
 
 ### Before deploying
 
-- **It doesn't build.** `db/prisma.ts` needs a change for the new `@prisma/adapter-neon` first:
-  see [task 1 of the plan](maintenance-plan.md#1-make-main-build-and-deploy).
+- **Deployments from Git are off,** in `vercel.json`. See
+  [task 1 of the plan](maintenance-plan.md#1-make-main-build-and-deploy).
+  ([#3](https://github.com/jstoops/prostore/pull/3))
 
 ### Security
 
@@ -27,9 +28,17 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 
 ### Added
 
+- **CI** on every push: lint, types, unit tests and build. CodeQL on pull requests, `main` and weekly.
+  (PRNUM)
 - **Unit tests** for prices, validation, sign-in, checkout, payments, products, users, reviews,
   the Stripe webhook and the receipt email, with coverage minimums. The PayPal sandbox tests are
   skipped without its keys. ([#1](https://github.com/jstoops/prostore/pull/1))
+
+### Fixed
+
+- **The shop didn't build or connect to its database** after the package updates in
+  [#2](https://github.com/jstoops/prostore/pull/2). (PRNUM)
+- **The build no longer needs the database.** (PRNUM)
 
 ### Changed
 
