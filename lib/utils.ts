@@ -22,8 +22,8 @@ export function formatNumberWithDecimal(num: number): string {
 export function formatError(error: any) {
   if (error.name === 'ZodError') {
     // Handle Zod error
-    const fieldErrors = Object.keys(error.errors).map(
-      (field) => error.errors[field].message
+    const fieldErrors = error.issues.map(
+      (issue: { message: string }) => issue.message
     );
 
     return fieldErrors.join('. ');

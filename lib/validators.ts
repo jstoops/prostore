@@ -16,7 +16,8 @@ export const insertProductSchema = z.object({
   category: z.string().min(3, 'Category must be at least 3 characters'),
   brand: z.string().min(3, 'Brand must be at least 3 characters'),
   description: z.string().min(3, 'Description must be at least 3 characters'),
-  stock: z.coerce.number(),
+  // <number> is the type the forms give it, which would be unknown otherwise
+  stock: z.coerce.number<number>(),
   images: z.array(z.string()).min(1, 'Product must have at least one image'),
   isFeatured: z.boolean(),
   banner: z.string().nullable(),
@@ -140,7 +141,7 @@ export const insertReviewSchema = z.object({
   productId: z.string().min(1, 'Product is required'),
   userId: z.string().min(1, 'User is required'),
   rating: z.coerce
-    .number()
+    .number<number>()
     .int()
     .min(1, 'Rating must be at least 1')
     .max(5, 'Rating must be at most 5'),

@@ -6,10 +6,10 @@ the plan first. Releasing, tasks and common problems are in [runbook.md](runbook
 ## Where things stand (2026-12-24)
 
 The code was reviewed and these documents written (#3). The build is fixed, CI and CodeQL run (#4),
-and the packages are up to date within their major versions.
+the packages are up to date within their major versions, and Zod is on 4. `npm audit` is clean.
 
-**Start here:** what's left of [task 3](maintenance-plan.md#3-first-package-run), `zod` 4. The security fixes come next, before
-the functionality ones.
+**Start here:** the security fixes ([task 4](maintenance-plan.md#4-security-review-and-fixes)), before the functionality ones.
+`npm audit` in CI is a small job left from task 3.
 
 **The maintainer will add `implementation-plan.md`** themselves. Don't write one. Link to it from the specification and
 the architecture once it's there.
@@ -84,7 +84,8 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
   shop's layout says so. A page elsewhere that reads the database must say so too, or the build needs the database.
 - **Prices are text.** `db/prisma.ts` turns Prisma's decimals into strings for products, carts, orders and items, but
   not in `aggregate` or raw queries.
-- **`formatError`** reads Zod 3's `error.errors`, which Zod 4 renamed.
+- **`z.coerce` needs its input type in forms,** as in `z.coerce.number<number>()`. Zod 4 makes it `unknown` otherwise,
+  and the form doesn't compile.
 - **`overrides` pins `next`.** Change it with the dependency, or the new version isn't installed.
 - **`next.config.ts` only allows pictures from `utfs.io`.** After an UploadThing upgrade, check the address it returns.
 - **Nothing deploys from Git:** `vercel.json` turns it off until the security fixes are in (task 1).
