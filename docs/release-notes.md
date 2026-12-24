@@ -29,7 +29,7 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 ### Added
 
 - **CI** on every push: lint, types, unit tests and build. CodeQL on pull requests, `main` and weekly.
-  (PRNUM)
+  ([#4](https://github.com/jstoops/prostore/pull/4))
 - **Unit tests** for prices, validation, sign-in, checkout, payments, products, users, reviews,
   the Stripe webhook and the receipt email, with coverage minimums. The PayPal sandbox tests are
   skipped without its keys. ([#1](https://github.com/jstoops/prostore/pull/1))
@@ -37,8 +37,8 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 ### Fixed
 
 - **The shop didn't build or connect to its database** after the package updates in
-  [#2](https://github.com/jstoops/prostore/pull/2). (PRNUM)
-- **The build no longer needs the database.** (PRNUM)
+  [#2](https://github.com/jstoops/prostore/pull/2). ([#4](https://github.com/jstoops/prostore/pull/4))
+- **The build no longer needs the database.** ([#4](https://github.com/jstoops/prostore/pull/4))
 
 ### Changed
 
