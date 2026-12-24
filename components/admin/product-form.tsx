@@ -41,10 +41,9 @@ const ProductForm = ({
   console.log(type);
 
   const form = useForm<z.infer<typeof insertProductSchema>>({
-    resolver:
-      type === 'Update'
-        ? zodResolver(updateProductSchema)
-        : zodResolver(insertProductSchema),
+    resolver: zodResolver(
+      type === 'Update' ? updateProductSchema : insertProductSchema
+    ),
     defaultValues:
       product && type === 'Update' ? product : productDefaultValues,
   });

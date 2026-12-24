@@ -20,7 +20,7 @@ Checked 2026-12-24, with the build fix and CI in place.
 | Lint (`npm run lint`) | clean |
 | Types (`npm run typecheck`) | clean |
 | Build (`npm run build`) | works, without a database |
-| Packages (`npm audit`) | 1 finding, `zod`: see [task 3](#3-first-package-run) |
+| Packages (`npm audit`) | clean |
 | CI (`.github/workflows/ci.yml`) | lint, types, unit tests and build, on every push. CodeQL on pull requests, `main` and weekly |
 | Browser and real-database tests | none |
 
@@ -64,7 +64,7 @@ In priority order.
 |---|---|---|
 | 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | builds; turning deployments on is left |
 | 2 | [Add CI](#2-add-ci) | done, but for the ruleset on `main` |
-| 3 | [First package run](#3-first-package-run) | done, but for `zod` 4 |
+| 3 | [First package run](#3-first-package-run) | done; `npm audit` in CI is left |
 | 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; fixes to do |
 | 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | to do |
 | 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | to do |
@@ -101,13 +101,13 @@ code and the workflows.
 - **For the maintainer:** a ruleset on `main` (Settings, Rules) that requires the three CI jobs
   and blocks force pushes and deletion. Without it, a failing check doesn't stop a merge.
 - **More jobs** as their tests are written: a database job (task 5), and component and browser
-  jobs (task 7). `npm audit` can join once `zod` 4 (task 3) has made it clean.
+  jobs (task 7). `npm audit` can join now that it's clean.
 - **`next lint` is deprecated** and goes away in Next.js 16: move to the ESLint command with
   `npx @next/codemod@canary next-lint-to-eslint-cli .`
 
 ### 3. First package run
 
-**Done 2026-12-24:** `npm audit` went from 47 findings, 2 of them critical, to 1.
+**Done 2026-12-24:** `npm audit` went from 47 findings, 2 of them critical, to none.
 
 - **Next.js** 15.5.27 → 15.5.31, and every other package to its newest minor or patch version.
 - **Pins:** `postcss` and `postcss-selector-parser` moved up. `glob`, `minimatch` (for
@@ -117,8 +117,11 @@ code and the workflows.
 - **Checked** with lint, types, tests and the build, an email rendered before and after (the same),
   and a purchase and the admin pages in a browser. Uploads, PayPal, Stripe and Resend weren't tried.
 
-**Left:** `zod` 3 → 4, the last finding, in its own pull request with `@hookform/resolvers`. Then
-add `npm audit` to CI.
+- **Zod 3 → 4** and `@hookform/resolvers` 3 → 7, in their own pull request. 4,073 inputs were tried
+  on the old and new schemas: only infinite and extremely large numbers are now refused as well.
+  All the forms were tried in a browser.
+
+**Left:** add `npm audit` to CI.
 
 ### 4. Security review and fixes
 
@@ -283,7 +286,6 @@ Behind by a major version on 2026-12-24:
 |---|---|---|
 | `next`, `eslint-config-next` | 15.5 → 16.5 | 15.5 still gets fixes. Next 16 removes `next lint` |
 | `prisma` | 6 → 8 (`@prisma/client` 7) | Do after task 5, so the queries are tested |
-| `zod` | 3 → 4 | With `@hookform/resolvers` 3 → 7. `formatError` reads Zod 3's `errors` |
 | `stripe`, `@stripe/*` | 17 → 23, and others | Needs a test payment |
 | `@paypal/react-paypal-js` | 8 → 11 | Needs a sandbox payment |
 | `resend`, `react-email` | 4 → 6, 3 → 6 | Together. `@react-email/components` is no longer supported: replace it. Then try dropping the `htmlparser2` and `domutils` pins |
