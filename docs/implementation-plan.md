@@ -270,7 +270,7 @@ Unit tests use Jest and ts-jest, set up in [`jest.config.ts`](../jest.config.ts)
 2. In Vercel, import the GitHub repository, and add the [settings](runbook.md#settings).
 3. Run the migrations on its database, add Stripe's webhook, and set `NEXT_PUBLIC_SERVER_URL` to its address.
 
-Vercel then deploys each push to `main`. Before a real release, follow [Releasing](runbook.md#releasing).
+Vercel then deploys each push to `main`, unless `vercel.json` turns that off, as it does now. Before a real release, follow [Releasing](runbook.md#releasing).
 
 ## Adding a feature
 

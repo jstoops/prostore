@@ -15,7 +15,6 @@ then CI, then the package run. The security fixes come next, before the function
 
 **Only the maintainer can do these:**
 
-- Sort out the problem Vercel reports with the account, which stops deployments.
 - Go through [the settings](security-review.md#4-settings-outside-the-code).
 - Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer), first 1 and 4.
 
@@ -83,6 +82,7 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
 - **`formatError`** reads Zod 3's `error.errors`, which Zod 4 renamed.
 - **`overrides` pins `next`.** Change it with the dependency, or the new version isn't installed.
 - **`next.config.ts` only allows pictures from `utfs.io`.** After an UploadThing upgrade, check the address it returns.
+- **Nothing deploys from Git:** `vercel.json` turns it off until the build works (task 1).
 - **The build stops without `STRIPE_SECRET_KEY` and `RESEND_API_KEY`,** because both clients are made when their file
   loads.
 - **The build warns about `CompressionStream` in `jose`** on the edge. It's harmless.

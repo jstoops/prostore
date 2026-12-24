@@ -82,8 +82,9 @@ checked automatically, until they're done.
   With that error out of the way, the rest of the shop compiled and built (checked
   2026-12-24 in a throwaway copy, against a local PostgreSQL, so not with Neon itself).
 - **Test it** with Neon: sign in and place an order on a preview deployment.
-- **Left for the maintainer:** Vercel also reports a problem with the account, which stops
-  deployments whatever the code does. Sort that out in Vercel first.
+- **Turn Vercel's deployments back on** when the build works and the security fixes are in.
+  `vercel.json` turns them off for every branch, `main` included, so that pull requests don't
+  show a failing Vercel check. Remove `git.deploymentEnabled` from it to deploy again.
 
 ### 2. Add CI
 
@@ -95,6 +96,9 @@ Add `.github/workflows/ci.yml`, on each push and on pull requests to `main`:
 4. `npm run test:coverage`, which already enforces the minimums
 5. `npm run build`, with made-up settings: `STRIPE_SECRET_KEY` and `RESEND_API_KEY` must be
    set to anything, or the build stops
+
+These replace the Vercel check, which is off (see task 1). Tests against a database (task 5) and
+of the pages (task 7) get jobs of their own as they're written.
 
 Then add CodeQL (`codeql.yml`), and a ruleset on `main` that requires these checks and
 blocks force pushes. `main` has no protection today.

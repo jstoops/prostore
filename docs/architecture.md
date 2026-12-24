@@ -344,7 +344,7 @@ flowchart TB
   stripe -- "webhook" --> fn
 ```
 
-- **Vercel** builds and deploys each push to `main`. Deployments are failing now: see
+- **Vercel** builds and deploys each push to `main`. This is turned off for now, in `vercel.json`: see
   [task 1](maintenance-plan.md#1-make-main-build-and-deploy).
 - **Neon** is reached over WebSockets, because functions start and stop often. A plain PostgreSQL can't be
   used without changing `db/prisma.ts`.
