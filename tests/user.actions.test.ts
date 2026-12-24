@@ -1,7 +1,7 @@
 jest.mock('@/db/prisma', () => ({
   prisma: {
     user: {
-      findFirst: jest.fn(),
+      findUnique: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
       create: jest.fn(),
@@ -20,6 +20,10 @@ jest.mock('@/auth', () => ({
 
 jest.mock('@/lib/actions/cart.actions', () => ({
   getMyCart: jest.fn(),
+}));
+
+jest.mock('next/navigation', () => ({
+  redirect: jest.fn(),
 }));
 
 jest.mock('next/cache', () => ({
@@ -41,7 +45,6 @@ import { getMyCart } from '@/lib/actions/cart.actions';
 import {
   deleteUser,
   getAllUsers,
-  getUserById,
   signInWithCredentials,
   signOutUser,
   signUpUser,
@@ -50,6 +53,7 @@ import {
   updateUserPaymentMethod,
   updaterUserAddress,
 } from '@/lib/actions/user.actions';
+import { getUserById } from '@/lib/users';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { revalidatePath } from 'next/cache';
 import { address } from './fixtures';
@@ -195,16 +199,22 @@ describe('signOutUser', () => {
 describe('user profile and admin updates', () => {
   beforeEach(() => {
     (auth as jest.Mock).mockResolvedValue({ user: { id: 'user-1' } });
-    (prisma.user.findFirst as jest.Mock).mockResolvedValue({ id: 'user-1' });
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'user-1',
+      role: 'admin',
+    });
     (prisma.user.update as jest.Mock).mockResolvedValue({});
   });
 
-  it('gets a user by id', async () => {
-    (prisma.user.findFirst as jest.Mock).mockResolvedValue({ id: 'user-1', name: 'Jane' });
+  it('gets a user by id, without the password', async () => {
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ id: 'user-1', name: 'Jane' });
     await expect(getUserById('user-1')).resolves.toMatchObject({ name: 'Jane' });
-    expect(prisma.user.findFirst).toHaveBeenCalledWith({ where: { id: 'user-1' } });
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      omit: { password: true },
+    });
 
-    (prisma.user.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
     await expect(getUserById('missing')).rejects.toThrow('User not found');
   });
 
@@ -218,13 +228,13 @@ describe('user profile and admin updates', () => {
       data: { address },
     });
 
-    (prisma.user.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
     await expect(updaterUserAddress(address)).resolves.toEqual({
       success: false,
       message: 'User not found',
     });
 
-    (prisma.user.findFirst as jest.Mock).mockResolvedValue({ id: 'user-1' });
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ id: 'user-1' });
     await expect(updaterUserAddress({ ...address, city: 'A' })).resolves.toMatchObject({
       success: false,
       message: expect.stringContaining('City must be at least 3 characters'),
@@ -246,7 +256,7 @@ describe('user profile and admin updates', () => {
       message: expect.stringContaining('Invalid payment method'),
     });
 
-    (prisma.user.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
     await expect(updateUserPaymentMethod({ type: 'PayPal' })).resolves.toEqual({
       success: false,
       message: 'User not found',
@@ -263,7 +273,7 @@ describe('user profile and admin updates', () => {
       data: { name: 'Janet' },
     });
 
-    (prisma.user.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
     await expect(updateProfile({ name: 'Janet', email: 'janet@example.com' })).resolves.toEqual(
       { success: false, message: 'User not found' }
     );
@@ -279,6 +289,7 @@ describe('user profile and admin updates', () => {
     });
     expect(prisma.user.findMany).toHaveBeenCalledWith({
       where: { name: { contains: 'Jane', mode: 'insensitive' } },
+      omit: { password: true },
       orderBy: { createdAt: 'desc' },
       take: 10,
       skip: 10,
@@ -317,6 +328,14 @@ describe('user profile and admin updates', () => {
       where: { id: 'user-1' },
       data: { name: 'Jane', role: 'admin' },
     });
+
+    await expect(
+      updateUser({ id: 'user-1', name: 'Jo', email: 'jo@example.com', role: '' })
+    ).resolves.toEqual({
+      success: false,
+      message: 'Name must be at least 3 characters. Role is required',
+    });
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
 
     (prisma.user.update as jest.Mock).mockRejectedValue(new Error('update failed'));
     await expect(

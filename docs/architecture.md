@@ -164,7 +164,8 @@ flowchart TB
 ```
 
 The middleware guards **paths**: checkout, `/user`, `/order` and `/admin`. It only knows whether
-someone is signed in. Actions answer `{ success, message }` rather than throwing, and the form shows
+someone is signed in. Each action checks for itself, first, with `assertAdmin`, `requireUserId` or `ownOrders` from
+[`auth-guard.ts`](../lib/auth-guard.ts). They read an admin's role from the database. Actions answer `{ success, message }` rather than throwing, and the form shows
 the message. After a change they call `revalidatePath`, so the page shows the new data.
 
 ### The data
@@ -312,7 +313,7 @@ sequenceDiagram
 **Cash on delivery:** an admin selects Mark as Paid on the order page.
 
 The shop never sees a card number. All three end in `updateOrderToPaid` in
-[`order.actions.ts`](../lib/actions/order.actions.ts).
+[`lib/orders.ts`](../lib/orders.ts), which the browser can't call.
 
 ## Physical architecture
 
@@ -387,3 +388,4 @@ wrote the reason down, and it isn't guessed here.
 | DD-14 | | Choose the database connection by a setting, to test with a plain PostgreSQL | No query is tested today | See [task 5](maintenance-plan.md#5-test-against-a-real-postgresql) | Suggested |
 | DD-15 | 2026-12-24 | The shop's pages are always made for each request (`force-dynamic` in the shop's layout) | They show the session, so they already were. The build tried them first, and needed the database | The build and CI need no database | In use |
 | DD-16 | 2026-12-24 | Nothing deploys from Git until the build and the security fixes are done | A failing Vercel check on every pull request ([#3](https://github.com/jstoops/prostore/pull/3)) | To turn back on by hand, in `vercel.json` | In use |
+| DD-17 | 2026-12-24 | Actions check the caller themselves, and read the role from the database. Functions that aren't for the browser are outside `lib/actions` | The browser can call any action, whatever the pages show | One more small query for admins. A changed role works at once, though the menu shows it only after signing in again | In use |

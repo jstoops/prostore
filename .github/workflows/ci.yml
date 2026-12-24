@@ -58,3 +58,15 @@ jobs:
           STRIPE_SECRET_KEY: not-a-real-key
           RESEND_API_KEY: not-a-real-key
           NEXT_TELEMETRY_DISABLED: 1
+
+  packages:
+    name: Packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+      # New findings can appear without a change here, so this isn't meant to
+      # be required to merge
+      - run: npm audit --audit-level=high

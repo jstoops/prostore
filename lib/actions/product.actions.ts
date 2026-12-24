@@ -1,5 +1,6 @@
 'use server';
 import { prisma } from '@/db/prisma';
+import { assertAdmin } from '../auth-guard';
 import { convertToPlainObject, formatError } from '../utils';
 import { LATEST_PRODUCTS_LIMIT, PAGE_SIZE } from '../constants';
 import { revalidatePath } from 'next/cache';
@@ -112,6 +113,8 @@ export async function getAllProducts({
 // Delete a product
 export async function deleteProduct(id: string) {
   try {
+    await assertAdmin();
+
     const productExists = await prisma.product.findUnique({ where: { id } });
 
     if (!productExists) throw new Error('Product not found');
@@ -129,6 +132,8 @@ export async function deleteProduct(id: string) {
 // Create a product
 export async function createProduct(data: z.infer<typeof insertProductSchema>) {
   try {
+    await assertAdmin();
+
     const product = insertProductSchema.parse(data);
     await prisma.product.create({ data: product });
 
@@ -143,6 +148,8 @@ export async function createProduct(data: z.infer<typeof insertProductSchema>) {
 // Update a product
 export async function updateProduct(data: z.infer<typeof updateProductSchema>) {
   try {
+    await assertAdmin();
+
     const product = updateProductSchema.parse(data);
     const productExists = await prisma.product.findFirst({
       where: { id: product.id },

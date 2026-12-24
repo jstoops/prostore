@@ -27,8 +27,8 @@ that couldn't be seen: check them the first time, and correct them here.
 | | Site | Database | Payments |
 |---|---|---|---|
 | Development | your computer, `npm run dev`, port 3000 | a Neon database of your own | sandbox and test keys |
-| Preview or QA | none set up that is known of ([decision 4](maintenance-plan.md#decisions-for-the-maintainer)) | should be a Neon branch, never production's | sandbox and test keys |
-| Production | Vercel, from `main` | Neon | to be confirmed by the maintainer |
+| QA | https://prostore-three-steel.vercel.app, on Vercel | Neon, its own, never production's | sandbox and test keys |
+| Production | not live yet | to be set up on Neon, apart from QA's | live keys |
 
 ## Settings
 
@@ -60,7 +60,8 @@ with `NEXT_PUBLIC_` is built into the pages, so anyone can read it, and changing
 
 1. CI passes on the commit: Lint and types, Unit tests, and Build.
 
-2. A person has done the [UAT script](uat-script.md) on a preview of the same commit.
+2. **The same commit is on the QA site, and the [UAT script](uat-script.md) is approved for it.** It's the only
+   test of the real database, payments, uploads and email.
 3. The [security review](security-review.md) is done, and nothing critical or high is open.
 4. Read "Before deploying" in the [release notes](release-notes.md), and do what it says.
 5. If `prisma/migrations` changed, run them first (see
