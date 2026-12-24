@@ -3,6 +3,8 @@
 Practical notes for picking up the work in [maintenance-plan.md](maintenance-plan.md) in a new session. Read
 the plan first. Releasing, tasks and common problems are in [runbook.md](runbook.md).
 
+**What to do next, and the open questions,** are in [next-session.md](next-session.md).
+
 ## Where things stand (2026-12-24)
 
 The code was reviewed and these documents written (#3). The build is fixed, CI and CodeQL run (#4),
