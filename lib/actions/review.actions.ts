@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { insertReviewSchema } from '../validators';
 import { formatError } from '../utils';
-import { auth } from '@/auth';
+import { requireUserId } from '../auth-guard';
 import { prisma } from '@/db/prisma';
 import { revalidatePath } from 'next/cache';
 
@@ -12,13 +12,12 @@ export async function createUpdateReview(
   data: z.infer<typeof insertReviewSchema>
 ) {
   try {
-    const session = await auth();
-    if (!session) throw new Error('User is not authenticated');
+    const userId = await requireUserId();
 
     // Validate and store the review
     const review = insertReviewSchema.parse({
       ...data,
-      userId: session?.user?.id,
+      userId,
     });
 
     // Get product that is being reviewed
@@ -111,14 +110,12 @@ export async function getReviewByProductId({
 }: {
   productId: string;
 }) {
-  const session = await auth();
-
-  if (!session) throw new Error('User is not authenticated');
+  const userId = await requireUserId();
 
   return await prisma.review.findFirst({
     where: {
       productId,
-      userId: session?.user?.id,
+      userId,
     },
   });
 }

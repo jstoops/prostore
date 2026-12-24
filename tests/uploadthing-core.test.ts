@@ -2,6 +2,10 @@ jest.mock('@/auth', () => ({
   auth: jest.fn(),
 }));
 
+jest.mock('@/lib/auth-guard', () => ({
+  isAdmin: jest.fn(),
+}));
+
 jest.mock('uploadthing/server', () => ({
   UploadThingError: class UploadThingError extends Error {
     constructor(message: string) {
@@ -24,6 +28,7 @@ jest.mock('uploadthing/next', () => ({
 }));
 
 import { auth } from '@/auth';
+import { isAdmin } from '@/lib/auth-guard';
 import { ourFileRouter } from '@/app/api/uploadthing/core';
 
 const imageUploader = ourFileRouter.imageUploader as unknown as {
@@ -32,18 +37,15 @@ const imageUploader = ourFileRouter.imageUploader as unknown as {
 };
 
 describe('imageUploader', () => {
-  it('rejects uploads without a session', async () => {
-    (auth as jest.Mock).mockResolvedValue(null);
+  it('rejects uploads from anyone but an admin', async () => {
+    (auth as jest.Mock).mockResolvedValue({ user: { id: 'user-1' } });
+    (isAdmin as jest.Mock).mockResolvedValue(false);
     await expect(imageUploader.middleware()).rejects.toThrow('Unauthorized');
   });
 
-  it('allows a session that has no user id', async () => {
-    (auth as jest.Mock).mockResolvedValue({});
-    await expect(imageUploader.middleware()).resolves.toEqual({ userId: undefined });
-  });
-
-  it('returns the signed-in user and echoes them after upload', async () => {
+  it('returns the admin and echoes them after upload', async () => {
     (auth as jest.Mock).mockResolvedValue({ user: { id: 'user-1' } });
+    (isAdmin as jest.Mock).mockResolvedValue(true);
 
     await expect(imageUploader.middleware()).resolves.toEqual({ userId: 'user-1' });
     await expect(

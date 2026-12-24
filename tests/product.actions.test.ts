@@ -10,13 +10,23 @@ jest.mock('@/db/prisma', () => ({
       update: jest.fn(),
       groupBy: jest.fn(),
     },
+    user: { findUnique: jest.fn() },
   },
+}));
+
+jest.mock('@/auth', () => ({
+  auth: jest.fn(),
+}));
+
+jest.mock('next/navigation', () => ({
+  redirect: jest.fn(),
 }));
 
 jest.mock('next/cache', () => ({
   revalidatePath: jest.fn(),
 }));
 
+import { auth } from '@/auth';
 import { prisma } from '@/db/prisma';
 import { revalidatePath } from 'next/cache';
 import {
@@ -138,6 +148,11 @@ describe('product queries', () => {
 });
 
 describe('product mutations', () => {
+  beforeEach(() => {
+    (auth as jest.Mock).mockResolvedValue({ user: { id: 'user-1' } });
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ role: 'admin' });
+  });
+
   it('deletes an existing product and reports a missing one', async () => {
     (prisma.product.findUnique as jest.Mock).mockResolvedValue(null);
     await expect(deleteProduct('missing')).resolves.toEqual({

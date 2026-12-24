@@ -1,16 +1,35 @@
 # UAT script
 
-A smoke test that a person does on a preview or QA site before a release is approved. (UAT is user acceptance
-testing.) It covers what the shop can't do without, and what the automated tests can't check: PayPal's window,
+A smoke test that a person does on the QA site before a release is approved. (UAT is user acceptance testing.)
+**No version goes to production until this script is approved for that same version, on the QA site.**
+ It covers what the shop can't do without, and what the automated tests can't check: PayPal's window,
 Stripe's form, the hosted site itself, and other browsers and phones.
 
-You don't need to know the code. Allow about an hour, and do it in order: later steps use what earlier ones made.
+You don't need to know the code. Allow about an hour and a quarter, and do it in order: later steps use what earlier ones made.
 
 It was written from the code on 2026-12-24 and hasn't been tried yet. It says what **should** happen, so some steps
 fail until the plan's [known problems](maintenance-plan.md#6-fix-the-functionality-issues) are fixed.
 
 **The repository is public.** Make a private copy of this page to fill in. Never put passwords, card numbers or
 accounts in it, or in a screenshot.
+
+## What only this script tests
+
+The automated tests use stand-ins for the services below, so nothing but this script shows that they work. If a
+change touches one, its steps are what to watch.
+
+| On the QA site | Needed for | Steps |
+|---|---|---|
+| Its Neon database | Saving and reading everything, through Neon's own driver | 8, 11, 13, 16, 18, 20 to 23 |
+| PayPal's sandbox | Paying, and closing its window | 14, 15 |
+| Stripe's test mode, and its webhook | Paying by card, and marking the order paid | 19 |
+| UploadThing | Uploading a picture, and showing it | 7, 9 |
+| Resend | The receipt | 15 |
+| Vercel | HTTPS, resized pictures, and the settings of the site | 1, 5 |
+| People with different accounts | What each one may see and do | 6, 11, 17, 21, 25 to 28 |
+| Other browsers and phones | How it looks and works there | 29 to 31 |
+
+A pull request that can only be fully tested here says so, and adds a step if there isn't one.
 
 ## Details
 
@@ -27,7 +46,8 @@ accounts in it, or in a screenshot.
 
 Ask the maintainer for:
 
-- [ ] the site's address, and confirmation that it runs the version being released, with sandbox and test payments
+- [ ] the QA site's address, and confirmation that it runs the version being released, with sandbox and test payments
+- [ ] confirmation that the QA site has **its own database**, not production's, with the latest migrations
 - [ ] an **admin account** for it
 - [ ] a **PayPal sandbox buyer account**
 - [ ] whether receipts can be sent to your address, or who will look in Resend's log
@@ -104,26 +124,37 @@ In the **admin** window.
 | 23 | P1 | Open the cash on delivery order, and select **Mark as Paid** | It says "Paid at", and **Mark as Delivered** shows | ☐ | ☐ |
 | 24 | | Open **Admin**, **Overview** | The three orders are among the recent sales | ☐ | ☐ |
 
-## 6. Other browsers and a phone
+## 6. Who may do what
+
+Use a third window or browser for **another shopper**.
+
+| # | P1 | What to do | What should happen | Pass | Fail |
+|---|---|---|---|---|---|
+| 25 | P1 | As the first shopper, open the $56.00 order and copy its address. In the third window, open that address without signing in | The sign-in page shows, not the order | ☐ | ☐ |
+| 26 | P1 | In the third window, register as `UAT Other`, with another new email, and open the address again | "Not Found" shows, not the order | ☐ | ☐ |
+| 27 | P1 | As the admin, open **Admin**, **Users**, edit `UAT Other`, and change the role to admin. In the third window, type the admin page's address | The admin page shows, without signing in again | ☐ | ☐ |
+| 28 | P1 | As the admin, change the role back to user. In the third window, open **Products** in the admin page | "Unauthorized Access" shows | ☐ | ☐ |
+
+## 7. Other browsers and a phone
 
 In each, as the **shopper**: look at the home page, search and the test product; add it to the cart and remove it; and open
 an order. Nothing overlaps or is cut off, and every button works.
 
 | # | P1 | Browser | What should happen | Pass | Fail | Not tested |
 |---|---|---|---|---|---|---|
-| 25 | P1 | Phone (Safari on an iPhone, or Chrome on Android) | all of it works | ☐ | ☐ | ☐ |
-| 26 | P1 | Safari on a Mac | all of it works | ☐ | ☐ | ☐ |
-| 27 | | Firefox, and Edge | all of it works | ☐ | ☐ | ☐ |
+| 29 | P1 | Phone (Safari on an iPhone, or Chrome on Android) | all of it works | ☐ | ☐ | ☐ |
+| 30 | P1 | Safari on a Mac | all of it works | ☐ | ☐ | ☐ |
+| 31 | | Firefox, and Edge | all of it works | ☐ | ☐ | ☐ |
 
-## 7. Put things back
+## 8. Put things back
 
 Do this even if steps failed.
 
 | # | P1 | What to do | What should happen | Pass | Fail |
 |---|---|---|---|---|---|
-| 28 | | As the admin, delete the shopper's three orders, **then** the test product. Check that each is the right one before confirming | A message says each was deleted | ☐ | ☐ |
-| 29 | | Under Users, delete `UAT Shopper` | It's gone from the list | ☐ | ☐ |
-| 30 | | Sign out in both windows | **Sign In** shows in each | ☐ | ☐ |
+| 32 | | As the admin, delete the shopper's three orders, **then** the test product. Check that each is the right one before confirming | A message says each was deleted | ☐ | ☐ |
+| 33 | | Under Users, delete `UAT Shopper` and `UAT Other` | They're gone from the list | ☐ | ☐ |
+| 34 | | Sign out in every window | **Sign In** shows in each | ☐ | ☐ |
 
 ## Reporting a problem
 

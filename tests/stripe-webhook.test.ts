@@ -7,12 +7,12 @@ jest.mock('stripe', () => ({
   },
 }));
 
-jest.mock('@/lib/actions/order.actions', () => ({
+jest.mock('@/lib/orders', () => ({
   updateOrderToPaid: jest.fn(),
 }));
 
 import Stripe from 'stripe';
-import { updateOrderToPaid } from '@/lib/actions/order.actions';
+import { updateOrderToPaid } from '@/lib/orders';
 import { POST } from '@/app/api/webhooks/stripe/route';
 
 function request(signature: string | null = 'sig_test') {

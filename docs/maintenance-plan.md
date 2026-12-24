@@ -15,13 +15,13 @@ Checked 2026-12-24, with the build fix and CI in place.
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm run test:coverage`) | 148 pass, 3 skipped (they need PayPal sandbox keys) |
-| Coverage of the files it measures | 99.0% lines and statements, 94.2% branches, 97.1% functions. Minimums: 98 / 98 / 90 / 95 |
+| Unit tests (`npm run test:coverage`) | 195 pass, 3 skipped (they need PayPal sandbox keys) |
+| Coverage of the files it measures | 99.0% lines and statements, 97.8% branches, 97.3% functions. Minimums: 98 / 98 / 90 / 95 |
 | Lint (`npm run lint`) | clean |
 | Types (`npm run typecheck`) | clean |
 | Build (`npm run build`) | works, without a database |
 | Packages (`npm audit`) | clean |
-| CI (`.github/workflows/ci.yml`) | lint, types, unit tests and build, on every push. CodeQL on pull requests, `main` and weekly |
+| CI (`.github/workflows/ci.yml`) | lint, types, unit tests, build and `npm audit`, on every push. CodeQL on pull requests, `main` and weekly |
 | Browser and real-database tests | none |
 
 **What the coverage number leaves out.** It measures `lib/`, sign-in, the middleware,
@@ -64,12 +64,12 @@ In priority order.
 |---|---|---|
 | 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | builds; turning deployments on is left |
 | 2 | [Add CI](#2-add-ci) | done, but for the ruleset on `main` |
-| 3 | [First package run](#3-first-package-run) | done; `npm audit` in CI is left |
-| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; fixes to do |
+| 3 | [First package run](#3-first-package-run) | done |
+| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; first area done, the rest to do |
 | 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | to do |
 | 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | to do |
 | 7 | [Test the important functionality](#7-test-the-important-functionality) | to do, with tasks 4 to 6 |
-| 8 | [Do the UAT script once](#8-do-the-uat-script-once) | to do, before the next release |
+| 8 | [Do the UAT script once](#8-do-the-uat-script-once) | to do on the QA site; required before production |
 | 9 | [Clean up](#9-clean-up) | to do |
 
 ### 1. Make `main` build and deploy
@@ -91,17 +91,17 @@ In priority order.
 
 ### 2. Add CI
 
-**Done.** [`ci.yml`](../.github/workflows/ci.yml) has three jobs, on every push and on pull
-requests to `main`: **Lint and types**, **Unit tests** (with the coverage minimums) and
-**Build**. [`codeql.yml`](../.github/workflows/codeql.yml) looks for security problems in the
+**Done.** [`ci.yml`](../.github/workflows/ci.yml) has four jobs, on every push and on pull
+requests to `main`: **Lint and types**, **Unit tests** (with the coverage minimums),
+**Build** and **Packages** (`npm audit`). [`codeql.yml`](../.github/workflows/codeql.yml) looks for security problems in the
 code and the workflows.
 
 **Left:**
 
-- **For the maintainer:** a ruleset on `main` (Settings, Rules) that requires the three CI jobs
+- **For the maintainer:** a ruleset on `main` (Settings, Rules) that requires the first three CI jobs
   and blocks force pushes and deletion. Without it, a failing check doesn't stop a merge.
 - **More jobs** as their tests are written: a database job (task 5), and component and browser
-  jobs (task 7). `npm audit` can join now that it's clean.
+  jobs (task 7). 
 - **`next lint` is deprecated** and goes away in Next.js 16: move to the ESLint command with
   `npx @next/codemod@canary next-lint-to-eslint-cli .`
 
@@ -120,8 +120,7 @@ code and the workflows.
 - **Zod 3 → 4** and `@hookform/resolvers` 3 → 7, in their own pull request. 4,073 inputs were tried
   on the old and new schemas: only infinite and extremely large numbers are now refused as well.
   All the forms were tried in a browser.
-
-**Left:** add `npm audit` to CI.
+- **CI** runs `npm audit`, and fails on a high or critical finding.
 
 ### 4. Security review and fixes
 
@@ -134,7 +133,7 @@ tests pass, and fail without the change:
 
 | Area | What the tests must show |
 |---|---|
-| Who may do what | For **every** exported server action and route: a guest, a shopper, another shopper and an admin each get exactly what the [specification](specification.md#security) says. Make the list from the code, so a new action without a test fails |
+| Who may do what (**done**, in `access.test.ts` and `auth-guard.test.ts`) | For **every** exported server action and route: a guest, a shopper, another shopper and an admin each get exactly what the [specification](specification.md#security) says. Make the list from the code, so a new action without a test fails |
 | Prices and quantities | An order's names, prices and totals come from the database whatever the browser sends. Quantities are whole, above zero and within stock |
 | Payments | An order is marked paid only for a completed payment, for that order, of the right amount and currency, once |
 | Accounts and sessions | Rules for passwords, limits on guessing them, and what ends a session: signing out, a changed role, a deleted account |
@@ -230,7 +229,7 @@ out `components/ui`, which is generated.
 ### 8. Do the UAT script once
 
 [uat-script.md](uat-script.md) was written from the code and hasn't been tried. Do it on a
-preview or QA deployment before the next release, and correct any step that isn't clear.
+QA site (see the [runbook](runbook.md#environments)) before going to production, and correct any step that isn't clear.
 
 ### 9. Clean up
 
@@ -321,7 +320,6 @@ When one is decided, move the answer to the document it belongs to.
 | 1 | Take stock when an order is placed, and let unpaid orders be cancelled and expire? Cash on delivery orders shouldn't expire | Yes, after 24 hours | F-01 |
 | 2 | Guest cart and saved cart at sign-in: merge, or keep the guest cart as now? | Merge | F-19 |
 | 3 | Deleting an account: keep its orders without the name, or refuse to delete? | Keep them | F-04 |
-| 4 | Is there, or should there be, a QA site and database apart from production? | Yes: a Vercel preview and a Neon branch | tasks 5 and 8 |
 | 5 | Are the problem and business requirements in the [specification](specification.md) right? They were worked out from the code | | the specification |
 | 6 | Tax of 15% and $10 shipping: right for where the shop sells? | | a release |
 | 7 | Speed, how long the shop may be down, and how much data may be lost? | | NFR-25, NFR-41 |

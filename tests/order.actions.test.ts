@@ -9,7 +9,7 @@ jest.mock('@/db/prisma', () => ({
       delete: jest.fn(),
     },
     product: { count: jest.fn() },
-    user: { count: jest.fn() },
+    user: { count: jest.fn(), findUnique: jest.fn() },
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
   },
@@ -23,7 +23,7 @@ jest.mock('@/lib/actions/cart.actions', () => ({
   getMyCart: jest.fn(),
 }));
 
-jest.mock('@/lib/actions/user.actions', () => ({
+jest.mock('@/lib/users', () => ({
   getUserById: jest.fn(),
 }));
 
@@ -36,6 +36,10 @@ jest.mock('@/lib/paypal', () => ({
 
 jest.mock('@/email', () => ({
   sendPurchaseReceipt: jest.fn(),
+}));
+
+jest.mock('next/navigation', () => ({
+  redirect: jest.fn(),
 }));
 
 jest.mock('next/cache', () => ({
@@ -60,11 +64,11 @@ import {
   getMyOrders,
   getOrderById,
   getOrderSummary,
-  updateOrderToPaid,
   updateOrderToPaidCOD,
 } from '@/lib/actions/order.actions';
 import { paypal } from '@/lib/paypal';
-import { getUserById } from '@/lib/actions/user.actions';
+import { updateOrderToPaid } from '@/lib/orders';
+import { getUserById } from '@/lib/users';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { revalidatePath } from 'next/cache';
 import { address, cartItem } from './fixtures';
@@ -104,6 +108,12 @@ const capture = {
   payer: { email_address: 'jane@example.com' },
   purchase_units: [{ payments: { captures: [{ amount: { value: '78.99' } }] } }],
 };
+
+// Who may do what is in access.test.ts. These run as an admin
+beforeEach(() => {
+  (auth as jest.Mock).mockResolvedValue({ user: { id: 'user-1' } });
+  (prisma.user.findUnique as jest.Mock).mockResolvedValue({ role: 'admin' });
+});
 
 describe('createOrder', () => {
   beforeEach(() => {
@@ -404,7 +414,7 @@ describe('updateOrderToPaid', () => {
 describe('order queries and fulfillment', () => {
   it('returns the current user orders', async () => {
     (auth as jest.Mock).mockResolvedValue(null);
-    await expect(getMyOrders({ page: 1 })).rejects.toThrow('User is not authorized');
+    await expect(getMyOrders({ page: 1 })).rejects.toThrow('User is not authenticated');
 
     (auth as jest.Mock).mockResolvedValue({ user: { id: 'user-1' } });
     (prisma.order.findMany as jest.Mock).mockResolvedValue([{ id: 'order-1' }]);

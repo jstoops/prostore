@@ -9,18 +9,18 @@ The code was reviewed and these documents written (#3). The build is fixed, CI a
 the packages are up to date within their major versions, and Zod is on 4. `npm audit` is clean.
 
 **Start here:** the security fixes ([task 4](maintenance-plan.md#4-security-review-and-fixes)), before the functionality ones.
-`npm audit` in CI is a small job left from task 3.
+Who may do what is done; prices and quantities come next.
 
 **The maintainer will add `implementation-plan.md`** themselves. Don't write one. Link to it from the specification and
 the architecture once it's there.
 
-**The security findings aren't in this repository.** Ask the maintainer for them.
+**The security findings aren't in this repository.** They're in the maintainer's private security repository.
 
 **Only the maintainer can do these:**
 
 - Require the CI jobs on `main` ([task 2](maintenance-plan.md#2-add-ci)).
 - Go through [the settings](security-review.md#4-settings-outside-the-code).
-- Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer), first 1 and 4.
+- Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer), first 1.
 
 ## Workflow
 
@@ -74,8 +74,11 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
 
 ## Gotchas
 
-- **Every function exported from a `'use server'` file can become a public address,** when a client component uses
-  it. Put helpers that aren't actions in another file.
+- **Every function exported from a `'use server'` file can become a public address.** Start it with a check from
+  `lib/auth-guard.ts`, and add it to the table in `tests/access.test.ts`, which fails without it. Put helpers that
+  aren't actions in another file, as in `lib/orders.ts` and `lib/users.ts`.
+- **Never pass Prisma an id that may be `undefined`.** It leaves the condition out, and matches every row. Use
+  `requireUserId()`.
 - **Don't import `auth.ts` in the middleware.** It uses Prisma and bcrypt, which the edge can't run. Shared parts go in
   `auth.config.ts`.
 - **`getMyCart` throws without the `sessionCartId` cookie.** The middleware sets it on the first request, so code that

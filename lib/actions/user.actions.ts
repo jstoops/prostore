@@ -6,7 +6,7 @@ import {
   paymentMethodSchema,
   updateUserSchema,
 } from '../validators';
-import { auth, signIn, signOut } from '@/auth';
+import { signIn, signOut } from '@/auth';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { hashSync } from 'bcrypt-ts-edge';
 import { prisma } from '@/db/prisma';
@@ -17,6 +17,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { getMyCart } from './cart.actions';
+import { assertAdmin, requireUserId } from '../auth-guard';
 
 // Sign in the user with credentials
 export async function signInWithCredentials(
@@ -88,22 +89,13 @@ export async function signUpUser(prevState: unknown, formData: FormData) {
   }
 }
 
-// Get user by the ID'
-export async function getUserById(userId: string) {
-  const user = await prisma.user.findFirst({
-    where: { id: userId },
-  });
-  if (!user) throw new Error('User not found');
-  return user;
-}
-
 // Update user address
 export async function updaterUserAddress(data: ShippingAddress) {
   try {
-    const session = await auth();
+    const userId = await requireUserId();
 
-    const currentUser = await prisma.user.findFirst({
-      where: { id: session?.user?.id },
+    const currentUser = await prisma.user.findUnique({
+      where: { id: userId },
     });
 
     if (!currentUser) throw new Error('User not found');
@@ -126,9 +118,10 @@ export async function updateUserPaymentMethod(
   data: z.infer<typeof paymentMethodSchema>
 ) {
   try {
-    const session = await auth();
-    const currentUser = await prisma.user.findFirst({
-      where: { id: session?.user?.id },
+    const userId = await requireUserId();
+
+    const currentUser = await prisma.user.findUnique({
+      where: { id: userId },
     });
 
     if (!currentUser) throw new Error('User not found');
@@ -149,12 +142,10 @@ export async function updateUserPaymentMethod(
 // Update the user profile
 export async function updateProfile(user: { name: string; email: string }) {
   try {
-    const session = await auth();
+    const userId = await requireUserId();
 
-    const currentUser = await prisma.user.findFirst({
-      where: {
-        id: session?.user?.id,
-      },
+    const currentUser = await prisma.user.findUnique({
+      where: { id: userId },
     });
 
     if (!currentUser) throw new Error('User not found');
@@ -187,6 +178,8 @@ export async function getAllUsers({
   page: number;
   query: string;
 }) {
+  await assertAdmin();
+
   const queryFilter: Prisma.UserWhereInput =
     query && query !== 'all'
       ? {
@@ -201,6 +194,7 @@ export async function getAllUsers({
     where: {
       ...queryFilter,
     },
+    omit: { password: true },
     orderBy: { createdAt: 'desc' },
     take: limit,
     skip: (page - 1) * limit,
@@ -217,6 +211,8 @@ export async function getAllUsers({
 // Delete a user
 export async function deleteUser(id: string) {
   try {
+    await assertAdmin();
+
     await prisma.user.delete({ where: { id } });
 
     revalidatePath('/admin/users');
@@ -228,8 +224,12 @@ export async function deleteUser(id: string) {
 }
 
 // Update a user
-export async function updateUser(user: z.infer<typeof updateUserSchema>) {
+export async function updateUser(data: z.infer<typeof updateUserSchema>) {
   try {
+    await assertAdmin();
+
+    const user = updateUserSchema.parse(data);
+
     await prisma.user.update({
       where: { id: user.id },
       data: {

@@ -142,7 +142,8 @@ The shop doesn't do these today:
 
 What the shop **must** do. Whether each is met isn't stated here, whichever it is: that's for the
 [security review](security-review.md), which isn't finished. The tests for all of them are
-[task 4 of the plan](maintenance-plan.md#4-security-review-and-fixes).
+[task 4 of the plan](maintenance-plan.md#4-security-review-and-fixes). Who may use each action is the
+table in [`access.test.ts`](../tests/access.test.ts), and UAT 25 to 28.
 
 | ID | Requirement | For |
 |---|---|---|
@@ -175,7 +176,7 @@ What the shop **must** do. Whether each is met isn't stated here, whichever it i
 |---|---|---|---|---|
 | NFR-30 | When something fails, the page says what went wrong in plain words | BR-09 | [utils]: “joins Zod field messages”<br>[utils]: “describes a Prisma unique constraint” | F-03, F-16, F-23 |
 | NFR-31 | Dates and prices look the same on every page | BR-09 | [utils]: “formats date, time, and date-time in en-US”<br>[utils]: “formats numbers and numeric strings as USD” | |
-| NFR-32 | The shop works in Chrome, Edge, Firefox and Safari, on a computer and a phone | BR-09 | UAT 25 to 27 | |
+| NFR-32 | The shop works in Chrome, Edge, Firefox and Safari, on a computer and a phone | BR-09 | UAT 29 to 31 | |
 | NFR-33 | People who use a screen reader or only a keyboard can use the shop | BR-09 | **Not tested** | Icon-only buttons have no name |
 | NFR-34 | Pages can be light, dark, or follow the device | BR-09 | UAT 2 | |
 
