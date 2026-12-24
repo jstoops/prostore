@@ -20,7 +20,7 @@ Checked 2026-12-24, with the build fix and CI in place.
 | Lint (`npm run lint`) | clean |
 | Types (`npm run typecheck`) | clean |
 | Build (`npm run build`) | works, without a database |
-| Packages (`npm audit`) | **not clean**: see [task 3](#3-first-package-run) |
+| Packages (`npm audit`) | 1 finding, `zod`: see [task 3](#3-first-package-run) |
 | CI (`.github/workflows/ci.yml`) | lint, types, unit tests and build, on every push. CodeQL on pull requests, `main` and weekly |
 | Browser and real-database tests | none |
 
@@ -64,7 +64,7 @@ In priority order.
 |---|---|---|
 | 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | builds; turning deployments on is left |
 | 2 | [Add CI](#2-add-ci) | done, but for the ruleset on `main` |
-| 3 | [First package run](#3-first-package-run) | to do |
+| 3 | [First package run](#3-first-package-run) | done, but for `zod` 4 |
 | 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; fixes to do |
 | 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | to do |
 | 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | to do |
@@ -101,16 +101,24 @@ code and the workflows.
 - **For the maintainer:** a ruleset on `main` (Settings, Rules) that requires the three CI jobs
   and blocks force pushes and deletion. Without it, a failing check doesn't stop a merge.
 - **More jobs** as their tests are written: a database job (task 5), and component and browser
-  jobs (task 7). `npm audit` can join once the package run (task 3) has made it clean.
+  jobs (task 7). `npm audit` can join once `zod` 4 (task 3) has made it clean.
 - **`next lint` is deprecated** and goes away in Next.js 16: move to the ESLint command with
   `npx @next/codemod@canary next-lint-to-eslint-cli .`
 
 ### 3. First package run
 
-Follow [Keep the packages up to date](#keep-the-packages-up-to-date). `npm audit` was clean
-on 2026-10-05, and isn't on 2026-12-24. Do `next` first, within 15.5
-(`overrides` pins its exact version too, so change both), then everything `npm audit fix`
-can do, then the packages that need a new major version.
+**Done 2026-12-24:** `npm audit` went from 47 findings, 2 of them critical, to 1.
+
+- **Next.js** 15.5.27 → 15.5.31, and every other package to its newest minor or patch version.
+- **Pins:** `postcss` and `postcss-selector-parser` moved up. `glob`, `minimatch` (for
+  `test-exclude`), `@effect/platform`, `htmlparser2` and `domutils` are pinned to fixed versions
+  that the packages using them don't ask for yet.
+- **Node.js 24** is set in `package.json`, for CI and Vercel.
+- **Checked** with lint, types, tests and the build, an email rendered before and after (the same),
+  and a purchase and the admin pages in a browser. Uploads, PayPal, Stripe and Resend weren't tried.
+
+**Left:** `zod` 3 → 4, the last finding, in its own pull request with `@hookform/resolvers`. Then
+add `npm audit` to CI.
 
 ### 4. Security review and fixes
 
@@ -179,6 +187,9 @@ PostgreSQL. "Read" means it was found in the code and still needs reproducing.
 | F-17 | The order page runs the city and postal code together ("Town99999") | Seen | Add the space |
 | F-18 | The deal countdown ended on 2025-02-28, so the home page always says "Deal Has Ended". Its timer also isn't stopped when leaving the page | Read | Make the date a setting, hide the section without one, and return the clean-up from the effect |
 | F-19 | Signing in with something in the guest cart deletes the account's saved cart | Read | Decide whether to merge them ([decision 2](#decisions-for-the-maintainer)) |
+| F-26 | Continue on the payment method page sometimes saves the choice but stays on the page: 11 times in 50 | Seen | Find out why `router.push` in the transition is lost, then check the other forms that do the same |
+| F-27 | No payment method is shown as chosen when the page opens, though one is | Seen | Give `RadioGroup` the field's `value` |
+| F-28 | The sample products' banners don't load on the home page | Seen | Use `/images/banner-1.jpg` and `/images/banner-2.jpg` in `db/sample-data.ts` |
 
 **Admin and settings**
 
@@ -254,15 +265,15 @@ why. Fix each with a test that fails without the fix.
 
 - **Security patches:** `npm audit`, and GitHub's Dependabot alerts.
 - **Pinned versions:** `overrides` in `package.json` pins `next`, `postcss`, `effect`,
-  `esbuild`, `@babel/core`, `deepmerge-ts`, `postcss-selector-parser`, `glob`,
-  `brace-expansion` and `js-yaml`. A pin also blocks later fixes, so check each one every
+  `esbuild`, `@babel/core`, `deepmerge-ts`, `postcss-selector-parser`, `glob`, `minimatch`,
+  `@effect/platform`, `htmlparser2`, `domutils`, `brace-expansion` and `js-yaml`. A pin also blocks later fixes, so check each one every
   time, and remove those no longer needed.
 - **`vendor/braces`** is a copy of `braces` 3.0.3 with a limit on nesting, for
   GHSA-vfj7-8cjw-p6xm. Drop it and its override when a fixed version is published.
 - **Versions:** `npm outdated`. Take minor and patch updates. Give each new major version its
   own pull request.
-- **Languages and platforms:** Node.js, PostgreSQL on Neon, Next.js. CI uses 24. Nothing
-  sets the version Vercel uses: add `engines` to `package.json`, and read it in CI.
+- **Languages and platforms:** Node.js, PostgreSQL on Neon, Next.js. `engines` in
+  `package.json` sets the Node.js version for CI and Vercel.
 - **Afterwards:** lint, types, tests **and the build**. The first upgrade (#2) passed the
   tests and broke the build.
 
@@ -275,7 +286,7 @@ Behind by a major version on 2026-12-24:
 | `zod` | 3 → 4 | With `@hookform/resolvers` 3 → 7. `formatError` reads Zod 3's `errors` |
 | `stripe`, `@stripe/*` | 17 → 23, and others | Needs a test payment |
 | `@paypal/react-paypal-js` | 8 → 11 | Needs a sandbox payment |
-| `resend`, `react-email` | 4 → 6, 3 → 6 | Together |
+| `resend`, `react-email` | 4 → 6, 3 → 6 | Together. `@react-email/components` is no longer supported: replace it. Then try dropping the `htmlparser2` and `domutils` pins |
 | `tailwindcss`, `tailwind-merge` | 3 → 4, 2 → 3 | Together. Changes how styles are configured |
 | `recharts`, `lucide-react`, `query-string`, `dotenv`, `@neondatabase/serverless`, `eslint`, `typescript` | see `npm outdated` | One at a time |
 

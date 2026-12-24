@@ -2,6 +2,9 @@
   "name": "prostore",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -39,7 +42,7 @@
     "embla-carousel-autoplay": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
     "lucide-react": "^0.473.0",
-    "next": "15.5.27",
+    "next": "15.5.31",
     "next-auth": "5.0.0-beta.32",
     "next-themes": "^0.4.6",
     "query-string": "^9.5.1",
@@ -70,9 +73,9 @@
     "bufferutil": "^4.1.0",
     "dotenv": "^16.6.1",
     "eslint": "^9.39.5",
-    "eslint-config-next": "15.5.27",
+    "eslint-config-next": "15.5.31",
     "jest": "^30.5.2",
-    "postcss": "8.5.29",
+    "postcss": "8.5.35",
     "prisma": "^6.19.3",
     "tailwindcss": "^3.4.19",
     "ts-jest": "^29.4.14",
@@ -80,20 +83,24 @@
     "typescript": "^5.9.3"
   },
   "overrides": {
-    "next": "15.5.27",
-    "postcss": "8.5.29",
+    "next": "15.5.31",
+    "postcss": "8.5.35",
     "effect": "3.22.2",
     "esbuild": "0.25.12",
     "@babel/core": "7.29.7",
     "deepmerge-ts": "8.0.2",
-    "postcss-selector-parser": "7.1.6",
-    "react-email": {
-      "glob": "10.5.0"
-    },
+    "postcss-selector-parser": "7.2.1",
+    "glob": "15.0.10",
+    "@effect/platform": "0.97.2",
+    "htmlparser2": "12.0.0",
+    "domutils": "4.1.2",
     "minimatch@3": {
       "brace-expansion": "1.1.21"
     },
     "braces": "$braces",
+    "test-exclude": {
+      "minimatch": "11.0.22"
+    },
     "@istanbuljs/load-nyc-config": {
       "js-yaml": "4.3.2"
     }

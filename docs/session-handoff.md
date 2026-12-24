@@ -5,9 +5,10 @@ the plan first. Releasing, tasks and common problems are in [runbook.md](runbook
 
 ## Where things stand (2026-12-24)
 
-The code was reviewed and these documents written (#3). The build is fixed, and CI and CodeQL run.
+The code was reviewed and these documents written (#3). The build is fixed, CI and CodeQL run (#4),
+and the packages are up to date within their major versions.
 
-**Start here:** [task 3](maintenance-plan.md#3-first-package-run), the package run. The security fixes come next, before
+**Start here:** what's left of [task 3](maintenance-plan.md#3-first-package-run), `zod` 4. The security fixes come next, before
 the functionality ones.
 
 **The maintainer will add `implementation-plan.md`** themselves. Don't write one. Link to it from the specification and
