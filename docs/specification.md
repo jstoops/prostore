@@ -3,7 +3,7 @@
 What Prostore is for, what it must do, and how each requirement is tested. Written from the code and
 the tests on 2026-12-24 (`2da8b51`).
 
-How the shop is built is in the [implementation plan](implementation-plan.md), how it's run in the
+How the shop fits together is in the [architecture](architecture.md), how it's run in the
 [runbook](runbook.md), and what's next in the [maintenance plan](maintenance-plan.md).
 
 **The repository is public.** A security requirement that isn't met yet goes to the maintainer, not here.
@@ -190,7 +190,7 @@ What the shop **must** do. Whether each is met isn't stated here, whichever it i
 
 | ID | Requirement | For | How | Gap |
 |---|---|---|---|---|
-| NFR-50 | A change can only be merged when lint, types, tests and build pass, and coverage hasn't dropped | BR-10 | CI | No CI yet ([task 2](maintenance-plan.md#2-add-ci)) |
+| NFR-50 | A change can only be merged when lint, types, tests and build pass, and coverage hasn't dropped | BR-10 | [CI](../.github/workflows/ci.yml), on every push | Not required to merge yet ([task 2](maintenance-plan.md#2-add-ci)) |
 | NFR-51 | A release is checked first against a real database, and by a person | BR-10 | [Releasing](runbook.md#releasing) | No database tests yet ([task 5](maintenance-plan.md#5-test-against-a-real-postgresql)) |
 | NFR-52 | Tests never touch a hosted database | BR-10 | Prisma is replaced in every test | |
 | NFR-53 | The packages and Node.js are supported versions without known weaknesses | BR-08, BR-10 | [Monthly package run](maintenance-plan.md#keep-the-packages-up-to-date) | [Task 3](maintenance-plan.md#3-first-package-run) |

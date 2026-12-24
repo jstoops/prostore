@@ -4,8 +4,8 @@ How Prostore fits together: what people do with it, which parts it's made of, wh
 and why it was built this way. It describes the code as it was on 2026-12-24 (`2da8b51`).
 
 What the shop must do is in the [specification](specification.md), whose IDs (`BR`, `FR`, `NFR`)
-are used here. How to build it is in the [implementation plan](implementation-plan.md), and how to
-run it in the [runbook](runbook.md).
+are used here. How to run it is in the
+[runbook](runbook.md).
 
 **The repository is public.** Name the services here, but never their keys, accounts or database
 addresses, and never a weakness that isn't fixed yet.
@@ -385,3 +385,5 @@ wrote the reason down, and it isn't guessed here.
 | DD-12 | 2026-10-05 | Coverage minimums, on logic only | UI primitives are generated ([#1](https://github.com/jstoops/prostore/pull/1)) | Pages aren't measured yet | In use |
 | DD-13 | 2026-10-05 | A patched copy of `braces` in `vendor/` | No fixed version existed ([#2](https://github.com/jstoops/prostore/pull/2)) | To remove when there is one | In use |
 | DD-14 | | Choose the database connection by a setting, to test with a plain PostgreSQL | No query is tested today | See [task 5](maintenance-plan.md#5-test-against-a-real-postgresql) | Suggested |
+| DD-15 | 2026-12-24 | The shop's pages are always made for each request (`force-dynamic` in the shop's layout) | They show the session, so they already were. The build tried them first, and needed the database | The build and CI need no database | In use |
+| DD-16 | 2026-12-24 | Nothing deploys from Git until the build and the security fixes are done | A failing Vercel check on every pull request ([#3](https://github.com/jstoops/prostore/pull/3)) | To turn back on by hand, in `vercel.json` | In use |

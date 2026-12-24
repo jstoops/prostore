@@ -108,8 +108,9 @@ Only the maintainer can see most of these. Tick each one that matches, and add a
   protected (checked 2026-12-24).
 - [x] **Secret scanning and push protection:** on (checked 2026-12-24).
 - [ ] **Dependabot alerts:** on, and looked at. (Its automatic updates are off.)
-- [ ] **Code scanning:** add CodeQL.
-- [ ] **Actions:** read-only token by default, once CI is added.
+- [x] **Code scanning:** CodeQL, on pull requests, `main` and weekly (added 2026-12-24).
+- [ ] **Actions:** read-only token by default in Settings. The workflows already ask for read only,
+  and CodeQL to upload its results.
 - [ ] **Private vulnerability reporting:** decide whether to turn it on, with a `SECURITY.md`.
 
 ### 5. Decisions

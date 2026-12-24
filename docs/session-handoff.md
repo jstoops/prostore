@@ -5,16 +5,19 @@ the plan first. Releasing, tasks and common problems are in [runbook.md](runbook
 
 ## Where things stand (2026-12-24)
 
-These documents were written, and the code was reviewed. **No code was changed.** `main` (`2da8b51`) passes its
-tests but doesn't build.
+The code was reviewed and these documents written (#3). The build is fixed, and CI and CodeQL run.
 
-**Start here:** [task 1](maintenance-plan.md#1-make-main-build-and-deploy), a one-line fix in `db/prisma.ts`,
-then CI, then the package run. The security fixes come next, before the functionality ones.
+**Start here:** [task 3](maintenance-plan.md#3-first-package-run), the package run. The security fixes come next, before
+the functionality ones.
+
+**The maintainer will add `implementation-plan.md`** themselves. Don't write one. Link to it from the specification and
+the architecture once it's there.
 
 **The security findings aren't in this repository.** Ask the maintainer for them.
 
 **Only the maintainer can do these:**
 
+- Require the CI jobs on `main` ([task 2](maintenance-plan.md#2-add-ci)).
 - Go through [the settings](security-review.md#4-settings-outside-the-code).
 - Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer), first 1 and 4.
 
@@ -37,7 +40,7 @@ Taken from the maintainer's ProShop project, and to be confirmed for this one:
 npm ci                      # also runs prisma generate
 npm run dev                 # port 3000; needs .env with a Neon database
 npm run lint
-npx next typegen && npx tsc --noEmit
+npm run typecheck
 npm test                    # all unit tests, about 5 seconds
 npm test -- cart            # one file
 npm run test:coverage       # enforces the minimums in jest.config.ts
@@ -65,7 +68,7 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
 - **Everything outside is mocked** with `jest.mock`: `@/db/prisma`, `@/auth`, `next/headers`, `next/cache`, PayPal,
   Stripe and Resend. A test shows that a query was *asked for*, not that it works.
 - `tests/mocks/query-string.js` stands in for `query-string`, which Jest can't load (it's an ES module).
-- ts-jest uses `isolatedModules`, so **tests don't check types.** Run `tsc` or a build as well.
+- ts-jest uses `isolatedModules`, so **tests don't check types.** CI runs `npm run typecheck` as well.
 - There's no jsdom or Testing Library yet, so no component can be tested until they're added.
 
 ## Gotchas
@@ -76,13 +79,14 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
   `auth.config.ts`.
 - **`getMyCart` throws without the `sessionCartId` cookie.** The middleware sets it on the first request, so code that
   runs without the middleware, such as a webhook, can't use it.
-- **`cookies()` and `auth()` make a page dynamic.** The header uses `auth()`, so every shop page is.
+- **`cookies()` and `auth()` make a page dynamic.** The header uses `auth()`, so every shop page is, and the
+  shop's layout says so. A page elsewhere that reads the database must say so too, or the build needs the database.
 - **Prices are text.** `db/prisma.ts` turns Prisma's decimals into strings for products, carts, orders and items, but
   not in `aggregate` or raw queries.
 - **`formatError`** reads Zod 3's `error.errors`, which Zod 4 renamed.
 - **`overrides` pins `next`.** Change it with the dependency, or the new version isn't installed.
 - **`next.config.ts` only allows pictures from `utfs.io`.** After an UploadThing upgrade, check the address it returns.
-- **Nothing deploys from Git:** `vercel.json` turns it off until the build works (task 1).
+- **Nothing deploys from Git:** `vercel.json` turns it off until the security fixes are in (task 1).
 - **The build stops without `STRIPE_SECRET_KEY` and `RESEND_API_KEY`,** because both clients are made when their file
   loads.
 - **The build warns about `CompressionStream` in `jose`** on the edge. It's harmless.

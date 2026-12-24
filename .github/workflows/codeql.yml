@@ -1,0 +1,50 @@
+# CodeQL code scanning: looks for security problems in the shop's code and in
+# these workflows. Its alerts are under Security, Code scanning.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Weekly as well, so that new queries also check code that hasn't changed
+  schedule:
+    - cron: '40 4 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To upload the results
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # The workflows in .github, and the shop's code. Neither
+        # needs building first
+        language: [actions, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          # More security checks than the default set, without the ones about
+          # code quality
+          queries: security-extended
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
