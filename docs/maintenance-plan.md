@@ -1,0 +1,314 @@
+# Maintenance plan
+
+How Prostore is being tested, secured and fixed, and what to do next. What has been
+done is in the [release notes](release-notes.md), and how to release and run the
+shop in the [runbook](runbook.md). For the practical details needed to pick the
+work up in a new session, see [session-handoff.md](session-handoff.md).
+
+**The repository is public.** A security weakness that isn't fixed yet is never
+described here, in a commit or in a pull request. See
+[Security work](#4-security-review-and-fixes).
+
+## Where things stand
+
+Checked 2026-12-24, on `2da8b51`.
+
+| Check | Result |
+|---|---|
+| Unit tests (`npm run test:coverage`) | 147 pass, 3 skipped (they need PayPal sandbox keys) |
+| Coverage of the files it measures | 99.0% lines and statements, 94.2% branches, 97.1% functions. Minimums: 98 / 98 / 90 / 95 |
+| Lint (`npm run lint`) | clean |
+| Types (`npx tsc --noEmit`) | **fails**: `db/prisma.ts` line 14 |
+| Build (`npm run build`) | **fails** on the same error, so `main` can't be deployed |
+| Packages (`npm audit`) | **not clean**: see [task 3](#3-first-package-run) |
+| CI | none. Nothing runs these checks on a push |
+| Browser and real-database tests | none |
+
+**What the coverage number leaves out.** It measures `lib/`, sign-in, the middleware,
+the Stripe webhook, the upload rules, the email sender and `use-toast`. It doesn't measure
+any page or component, the product form, or `db/prisma.ts`, which is how a build that fails
+went unnoticed. Prisma is replaced by a stand-in in every test, so no query, transaction
+or migration has ever been tested against PostgreSQL.
+
+## Approach
+
+The same loop for every area:
+
+1. **Read the code first, then write tests for what it *should* do**, not for what it
+   does now. Some tests lock in today's bugs: `stripe-webhook.test.ts` expects a payment
+   recorded as whole dollars (`'26'`), and `cart.actions.test.ts` expects the path
+   `/product/$(product.slug)`. Correct those with the fix.
+2. **Prove each test catches its bug.** Run it against the old code and see it fail, then
+   apply the fix.
+3. **Fix the smallest thing that makes the test pass.** List anything else found as a
+   follow-up.
+4. **Ratchet coverage:** when an area is done, add its files to `collectCoverageFrom` and
+   raise the minimums in `jest.config.ts`, rounded down.
+5. **One pull request per area,** which says what changed, which bugs were found, how the
+   tests were checked, and any change in behaviour.
+
+Principles behind the fixes:
+
+- **Trust only the database for money.** Prices, names, images and stock come from it.
+- **Every server action checks for itself** who is asking and what they may do. A page
+  or a menu that hides something doesn't protect it.
+- **Check before acting.** Ownership, "already paid" and amounts come before a payment
+  provider is asked to do anything.
+- **Never lose a record of money.** Orders outlive the products and accounts in them.
+- **Say what went wrong.** A failed action shows a message in plain words.
+
+## Next steps
+
+In priority order. Tasks 1 to 3 come first because no fix can reach the site, or be
+checked automatically, until they're done.
+
+| # | Task | State |
+|---|---|---|
+| 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | to do |
+| 2 | [Add CI](#2-add-ci) | to do |
+| 3 | [First package run](#3-first-package-run) | to do |
+| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; fixes to do |
+| 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | to do |
+| 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | to do |
+| 7 | [Test the important functionality](#7-test-the-important-functionality) | to do, with tasks 4 to 6 |
+| 8 | [Do the UAT script once](#8-do-the-uat-script-once) | to do, before the next release |
+| 9 | [Clean up](#9-clean-up) | to do |
+
+### 1. Make `main` build and deploy
+
+- **Fix `db/prisma.ts`.** Since version 6.6, `PrismaNeon` takes the connection settings, not
+  a `Pool`: `new PrismaNeon({ connectionString })`. The upgrade in
+  [#2](https://github.com/jstoops/prostore/pull/2) changed the version but not the call.
+  With that error out of the way, the rest of the shop compiled and built (checked
+  2026-12-24 in a throwaway copy, against a local PostgreSQL, so not with Neon itself).
+- **Test it** with Neon: sign in and place an order on a preview deployment.
+- **Left for the maintainer:** Vercel also reports a problem with the account, which stops
+  deployments whatever the code does. Sort that out in Vercel first.
+
+### 2. Add CI
+
+Add `.github/workflows/ci.yml`, on each push and on pull requests to `main`:
+
+1. `npm ci`
+2. `npm run lint`
+3. `npx tsc --noEmit`, after `npx next typegen` or a build, since `next-env.d.ts` isn't committed
+4. `npm run test:coverage`, which already enforces the minimums
+5. `npm run build`, with made-up settings: `STRIPE_SECRET_KEY` and `RESEND_API_KEY` must be
+   set to anything, or the build stops
+
+Then add CodeQL (`codeql.yml`), and a ruleset on `main` that requires these checks and
+blocks force pushes. `main` has no protection today.
+
+`next lint` is deprecated and goes away in Next.js 16: move to the ESLint command with
+`npx @next/codemod@canary next-lint-to-eslint-cli .`
+
+### 3. First package run
+
+Follow [Keep the packages up to date](#keep-the-packages-up-to-date). `npm audit` was clean
+on 2026-10-05, and isn't on 2026-12-24. Do `next` first, within 15.5
+(`overrides` pins its exact version too, so change both), then everything `npm audit fix`
+can do, then the packages that need a new major version.
+
+### 4. Security review and fixes
+
+The code was reviewed on 2026-12-24. **What was found is with the maintainer, not here.**
+Keep it in a private repository until each one is fixed, then list it in
+[security-review.md](security-review.md) and the release notes.
+
+Work through these areas, one pull request each, in this order. Each is done when its
+tests pass, and fail without the change:
+
+| Area | What the tests must show |
+|---|---|
+| Who may do what | For **every** exported server action and route: a guest, a shopper, another shopper and an admin each get exactly what the [specification](specification.md#security) says. Make the list from the code, so a new action without a test fails |
+| Prices and quantities | An order's names, prices and totals come from the database whatever the browser sends. Quantities are whole, above zero and within stock |
+| Payments | An order is marked paid only for a completed payment, for that order, of the right amount and currency, once |
+| Accounts and sessions | Rules for passwords, limits on guessing them, and what ends a session: signing out, a changed role, a deleted account |
+| Data sent to the browser | Each action and page returns only the fields it needs, and unexpected errors only a general message |
+| Uploads | Who may upload, what, and how much |
+| Browser protections | Security headers, cookie settings, and where sign-in may lead |
+| Input | Lengths and ranges for every field that is stored |
+
+Then finish the parts that aren't code: secrets, settings and decisions, in
+[security-review.md](security-review.md). See also
+[Security review before any release](#security-review-before-any-release).
+
+### 5. Test against a real PostgreSQL
+
+- **Let the database adapter be chosen by a setting.** `db/prisma.ts` always uses Neon's
+  WebSocket connection, which a plain PostgreSQL doesn't speak. Use Prisma's normal
+  connection when a setting asks for it.
+- **Add database tests** to CI with a PostgreSQL service: run the migrations, load a few
+  rows, and call the real actions. Start with ordering, paying and stock, where two
+  requests at the same moment matter.
+- **Never run tests against a hosted database.** Read the address from its own setting
+  (`TEST_DATABASE_URL`), never `DATABASE_URL`, and refuse to start if it isn't local.
+
+### 6. Fix the functionality issues
+
+Found 2026-12-24. "Seen" means it was reproduced in a running copy of the shop with a local
+PostgreSQL. "Read" means it was found in the code and still needs reproducing.
+
+**Orders, stock and payments**
+
+| ID | Problem | How it was found | Fix |
+|---|---|---|---|
+| F-01 | Stock isn't checked or taken when an order is placed, only when it's paid. A product with none left could be ordered, and stock went to -1 | Seen | Take the stock in the order's transaction, with an update that only matches when there is enough. Then unpaid orders must be cancellable and expire (see [decision 1](#decisions-for-the-maintainer)) |
+| F-02 | Sending Place Order twice makes two orders from one cart. The button never shows that it's busy, because `useFormStatus` doesn't work with `onSubmit` | Seen | Claim the cart in the transaction, and disable the button |
+| F-03 | If placing the order fails, the shopper sees nothing: the message only goes to the browser's console | Read | Show it as a toast |
+| F-04 | Deleting a product removes its lines from past orders, and deleting an account removes its orders | Seen | Keep the orders: `onDelete: SetNull` or `Restrict`, with a migration |
+| F-05 | When Stripe sends an event again, the webhook answers 500, so Stripe keeps retrying. So does a charge that has no order, and a bad signature (which should be 400) | Seen | Answer 200 for an order that this payment already paid |
+| F-06 | The webhook records the amount paid in whole dollars: $12.34 as `12` | Seen | `toFixed(2)`, and correct the test |
+| F-07 | Each visit to an unpaid Stripe order starts a new Stripe payment, so a shopper with two tabs could pay twice | Read | Keep the payment's id on the order and use it again |
+| F-08 | The receipt email isn't waited for. A failure is lost, and Vercel may stop the function before it's sent | Read | Wait for it, or use `after()`, and log a failure without failing the payment |
+
+**Shopping and accounts**
+
+| ID | Problem | How it was found | Fix |
+|---|---|---|---|
+| F-10 | The country "US" is refused at checkout, as is any country or city under 3 characters | Seen | Minimum 2, or a list of countries |
+| F-11 | Search shows 12 products and no way to see the rest | Seen, with 26 products | Add `Pagination`, and go back to page 1 when a filter changes |
+| F-12 | The number of pages ignores the filter, so a search with 3 results offers a Next page | Seen for products; the same code is in orders and users | Count with the same `where` |
+| F-13 | Product links on the order and Place Order pages go to `/product/{item.slug}` | Seen | Add the missing `$` |
+| F-14 | An order number, page number or product id that isn't valid shows an error page | Seen for `/order/abc`, `/search?page=abc` and `page=0` | 404, and page 1 |
+| F-15 | The same email in another letter case makes a second account | Seen | Store emails in lowercase, with a migration that lists clashes |
+| F-16 | The review form doesn't say why a title or description is refused | Seen | Add `FormMessage`, and correct `reviewFormDefaultValues` (`comment` should be `description`) |
+| F-17 | The order page runs the city and postal code together ("Town99999") | Seen | Add the space |
+| F-18 | The deal countdown ended on 2025-02-28, so the home page always says "Deal Has Ended". Its timer also isn't stopped when leaving the page | Read | Make the date a setting, hide the section without one, and return the clean-up from the effect |
+| F-19 | Signing in with something in the guest cart deletes the account's saved cart | Read | Decide whether to merge them ([decision 2](#decisions-for-the-maintainer)) |
+
+**Admin and settings**
+
+| ID | Problem | How it was found | Fix |
+|---|---|---|---|
+| F-20 | Total Revenue and the sales chart count unpaid orders | Seen | Count paid orders only |
+| F-21 | The chart's months are in no fixed order | Read | Order by month |
+| F-22 | A product can be saved with a negative stock | Seen | `int().nonnegative()` |
+| F-23 | Editing a user says it worked, and leaves the page, when it failed | Read | Stop after the error |
+| F-24 | `PAYMENT_METHODS`, `DEFAULT_PAYMENT_METHOD` and `USER_ROLES` don't reach the forms, which run in the browser, so changing them makes the forms and the server disagree | Read | Pass them from the page |
+| F-25 | The product page's cache is cleared for `/product/$(product.slug)`, a path that doesn't exist | Read | Use `${product.slug}`, and correct the test |
+
+### 7. Test the important functionality
+
+In order of what a mistake would cost. Each row is done with the task that touches it.
+
+| Priority | Functionality | Tested now | To add |
+|---|---|---|---|
+| 1 | Placing an order | The steps, with a stand-in for the database | Database tests: prices, stock, two orders at once, a failure part-way that leaves nothing behind |
+| 1 | Paying: PayPal, Stripe, cash | The expected path, and mismatched PayPal ids | Every refusal in [task 4](#4-security-review-and-fixes), repeated events, PayPal or Stripe down |
+| 1 | Who may do what | Admin pages' guard, protected paths | The table of every action by every kind of user (task 4) |
+| 2 | Registering, signing in and out | The actions and callbacks | Browser test, email case, return to the page they came from |
+| 2 | Cart | Prices, adding, removing | Changed prices, a deleted product, guest cart to account |
+| 2 | A full purchase | Nothing | One Playwright test: browse, register, order, pay with stand-ins for PayPal and Stripe, deliver |
+| 3 | Admin: products, orders, users | The actions | Component tests for `product-form`, `update-user-form` and `delete-dialog`, including failures |
+| 3 | Search, filters and pages | The query that is built | Database tests of the results, and the page's links |
+| 3 | Order page | Nothing | Component tests: unpaid, paid and delivered, as shopper and as admin |
+| 4 | Receipt email | That it's sent | What it says: items, totals, address of pictures |
+| 4 | Accessibility | Nothing | Names for icon-only buttons (cart plus and minus, menus, search), then an automated check |
+
+Component tests need `jest-environment-jsdom` and Testing Library. Aim to have every file
+under `app/` and `components/` that has logic in `collectCoverageFrom` by the end; leave
+out `components/ui`, which is generated.
+
+### 8. Do the UAT script once
+
+[uat-script.md](uat-script.md) was written from the code and hasn't been tried. Do it on a
+preview or QA deployment before the next release, and correct any step that isn't clear.
+
+### 9. Clean up
+
+- Remove `console.log` from `product-form.tsx` and `place-order-form.tsx`.
+- Add `.env.example`, with an exception in `.gitignore`, which ignores `.env*`. The settings
+  are in the [runbook](runbook.md#settings).
+- The `email` script only works in PowerShell. The seed has no script: add `db:seed`.
+- The README lists React Toastify, which the shop doesn't use.
+- Check for packages that nothing uses.
+- Add indexes, see [below](#check-the-databases-indexes).
+
+## Security review before any release
+
+Review all the code before the next release, and for later ones what changed since.
+Check it against the latest edition of each:
+
+- [OWASP Top 10](https://owasp.org/www-project-top-ten/)
+- [OWASP API Security Top 10](https://owasp.org/www-project-api-security/)
+- [Database Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Database_Security_Cheat_Sheet.html)
+- [Next.js: data security](https://nextjs.org/docs/app/guides/data-security), above all what it
+  says about server actions: each is a public address, whichever page uses it
+
+Look hardest at server actions, sign-in and sessions, who can see or change which records,
+what is sent to the browser, prices, stock, payments and uploads.
+
+**Record the result** in [security-review.md](security-review.md). Critical and high findings
+block the release. Give each of the others a decision: fix it by a date, or accept it and say
+why. Fix each with a test that fails without the fix.
+
+## Regular maintenance
+
+### Keep the packages up to date
+
+**Monthly, and before each release.** Each run is its own pull request.
+
+- **Security patches:** `npm audit`, and GitHub's Dependabot alerts.
+- **Pinned versions:** `overrides` in `package.json` pins `next`, `postcss`, `effect`,
+  `esbuild`, `@babel/core`, `deepmerge-ts`, `postcss-selector-parser`, `glob`,
+  `brace-expansion` and `js-yaml`. A pin also blocks later fixes, so check each one every
+  time, and remove those no longer needed.
+- **`vendor/braces`** is a copy of `braces` 3.0.3 with a limit on nesting, for
+  GHSA-vfj7-8cjw-p6xm. Drop it and its override when a fixed version is published.
+- **Versions:** `npm outdated`. Take minor and patch updates. Give each new major version its
+  own pull request.
+- **Languages and platforms:** Node.js, PostgreSQL on Neon, Next.js. Nothing sets the Node.js
+  version today: add `engines` to `package.json`, and read it in CI.
+- **Afterwards:** lint, types, tests **and the build**. The first upgrade (#2) passed the
+  tests and broke the build.
+
+Behind by a major version on 2026-12-24:
+
+| Package | Now → latest | Note |
+|---|---|---|
+| `next`, `eslint-config-next` | 15.5 → 16.5 | 15.5 still gets fixes. Next 16 removes `next lint` |
+| `prisma` | 6 → 8 (`@prisma/client` 7) | Do after task 5, so the queries are tested |
+| `zod` | 3 → 4 | With `@hookform/resolvers` 3 → 7. `formatError` reads Zod 3's `errors` |
+| `stripe`, `@stripe/*` | 17 → 23, and others | Needs a test payment |
+| `@paypal/react-paypal-js` | 8 → 11 | Needs a sandbox payment |
+| `resend`, `react-email` | 4 → 6, 3 → 6 | Together |
+| `tailwindcss`, `tailwind-merge` | 3 → 4, 2 → 3 | Together. Changes how styles are configured |
+| `recharts`, `lucide-react`, `query-string`, `dotenv`, `@neondatabase/serverless`, `eslint`, `typescript` | see `npm outdated` | One at a time |
+
+`next-auth` 5 is a beta (`5.0.0-beta.32`); npm's `latest` is version 4. Pin the exact beta, as
+now, and read the changes before each move.
+
+### Check the database's indexes
+
+**Every few months, and whenever a change adds a query.** PostgreSQL doesn't index foreign keys
+by itself. Beyond the primary keys, the schema has indexes only on `Product.slug` and
+`User.email`.
+
+1. List the queries in `lib/actions` and `auth.ts`, with what each filters and sorts by.
+2. Compare them with `@@index` and `@unique` in `prisma/schema.prisma`.
+3. Run `EXPLAIN ANALYZE` on a copy with a realistic amount of data. `Seq Scan` on a large
+   table means no index was used.
+4. Find unused ones in `pg_stat_user_indexes`.
+
+Suggested first ones, from reading the code: `Order(userId, createdAt)`, `Cart(userId)`,
+`Cart(sessionCartId)`, `OrderItem(productId)`, `Product(category)`, and a unique
+`Review(productId, userId)`, which also stops a double review. Check for duplicates before
+adding a unique one.
+
+## Decisions for the maintainer
+
+When one is decided, move the answer to the document it belongs to.
+
+| # | Decision | Suggested | Needed for |
+|---|---|---|---|
+| 1 | Take stock when an order is placed, and let unpaid orders be cancelled and expire? Cash on delivery orders shouldn't expire | Yes, after 24 hours | F-01 |
+| 2 | Guest cart and saved cart at sign-in: merge, or keep the guest cart as now? | Merge | F-19 |
+| 3 | Deleting an account: keep its orders without the name, or refuse to delete? | Keep them | F-04 |
+| 4 | Is there, or should there be, a QA site and database apart from production? | Yes: a Vercel preview and a Neon branch | tasks 5 and 8 |
+| 5 | Are the problem and business requirements in the [specification](specification.md) right? They were worked out from the code | | the specification |
+| 6 | Tax of 15% and $10 shipping: right for where the shop sells? | | a release |
+| 7 | Speed, how long the shop may be down, and how much data may be lost? | | NFR-25, NFR-41 |
+| 8 | Accessibility standard, and how old a browser must work? | WCAG 2.2 AA | NFR-32, NFR-33 |
+| 9 | How long are accounts and orders kept, and how does a shopper get or delete theirs? | | a release |
+| 10 | The home page promises a 30-day money back guarantee and 24/7 support, which nothing in the shop handles. Keep them? | | a release |

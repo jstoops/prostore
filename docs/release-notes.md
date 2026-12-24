@@ -1,0 +1,50 @@
+# Release notes
+
+What changed in Prostore, newest first, one entry per merged pull request. Pull requests that
+only changed documentation aren't listed. The [maintenance plan](maintenance-plan.md) has
+what's next.
+
+**Adding to them:** when a pull request is merged, add its entries under "Unreleased", in the
+section that fits, with a link to it. When a release goes to production, rename "Unreleased" to
+its version, date and commit, and start a new "Unreleased" above it.
+
+## Unreleased
+
+Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
+[#2](https://github.com/jstoops/prostore/pull/2), commit `2da8b51`).
+
+### Before deploying
+
+- **It doesn't build.** `db/prisma.ts` needs a change for the new `@prisma/adapter-neon` first:
+  see [task 1 of the plan](maintenance-plan.md#1-make-main-build-and-deploy).
+
+### Security
+
+- **Packages:** the `npm audit` findings of 2026-10-05 fixed, including Next.js 15.1.5 → 15.5.27
+  and `next-auth` beta 25 → beta 32. Nested packages are pinned with `overrides`, and `braces`
+  is replaced by a copy in `vendor/braces` that limits nesting.
+  ([#2](https://github.com/jstoops/prostore/pull/2))
+
+### Added
+
+- **Unit tests** for prices, validation, sign-in, checkout, payments, products, users, reviews,
+  the Stripe webhook and the receipt email, with coverage minimums. The PayPal sandbox tests are
+  skipped without its keys. ([#1](https://github.com/jstoops/prostore/pull/1))
+
+### Changed
+
+- **Prisma 6.19,** which no longer needs the `driverAdapters` preview setting.
+  ([#2](https://github.com/jstoops/prostore/pull/2))
+
+## First version
+
+Built 2025-01-21 to 2025-03-26, before changes went through pull requests.
+
+- **Shop:** home page with a carousel, newest products and a deal countdown; product pages with
+  pictures and reviews; search with filters by category, price and rating; dark and light mode
+- **Accounts:** register, sign in and out, profile, order history
+- **Cart and checkout:** a cart for guests that follows them when they sign in, shipping address,
+  payment method, place order
+- **Payment:** PayPal, Stripe with a webhook, and cash on delivery; a receipt by email
+- **Admin:** overview with sales chart, and pages for products, orders and users, with search
+- **Fixed on the way:** admin pages check the role, and the cart no longer stays after signing out

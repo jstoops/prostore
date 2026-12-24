@@ -1,0 +1,88 @@
+# Session handoff
+
+Practical notes for picking up the work in [maintenance-plan.md](maintenance-plan.md) in a new session. Read
+the plan first. Releasing, tasks and common problems are in [runbook.md](runbook.md).
+
+## Where things stand (2026-12-24)
+
+These documents were written, and the code was reviewed. **No code was changed.** `main` (`2da8b51`) passes its
+tests but doesn't build.
+
+**Start here:** [task 1](maintenance-plan.md#1-make-main-build-and-deploy), a one-line fix in `db/prisma.ts`,
+then CI, then the package run. The security fixes come next, before the functionality ones.
+
+**The security findings aren't in this repository.** Ask the maintainer for them.
+
+**Only the maintainer can do these:**
+
+- Sort out the problem Vercel reports with the account, which stops deployments.
+- Go through [the settings](security-review.md#4-settings-outside-the-code).
+- Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer), first 1 and 4.
+
+## Workflow
+
+Taken from the maintainer's ProShop project, and to be confirmed for this one:
+
+- **One area per pull request,** on its own branch from the latest `main`. Open one only when asked. The
+  maintainer reviews and merges.
+- **Pull requests say** what changed, the bugs found, how the tests were checked against the old code, and changes
+  in behaviour.
+- **Update with the change:** the [specification](specification.md) when the shop does something new, the
+  [decision log](architecture.md#design-decision-log) for a design decision, and the
+  [release notes](release-notes.md) once the pull request has a number.
+- **The repository is public.** Never commit keys or database addresses, or describe a weakness that isn't fixed.
+
+## Commands
+
+```bash
+npm ci                      # also runs prisma generate
+npm run dev                 # port 3000; needs .env with a Neon database
+npm run lint
+npx next typegen && npx tsc --noEmit
+npm test                    # all unit tests, about 5 seconds
+npm test -- cart            # one file
+npm run test:coverage       # enforces the minimums in jest.config.ts
+npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to anything
+```
+
+- **On Windows,** `TZ=UTC jest` in the test scripts doesn't work in Command Prompt or PowerShell. Use
+  `npx jest`: `jest.setup.ts` sets the time zone too.
+- **A `.env` with PayPal keys** turns on the 3 sandbox tests in `paypal.test.ts`, which use the network.
+
+## In a cloud session
+
+- **The hosted database can't be reached,** and its address must never be pasted into the chat.
+- **To run the real shop,** use the container's PostgreSQL 16. `db/prisma.ts` only speaks to Neon, so in a
+  **throwaway copy** replace the adapter with a plain `new PrismaClient()`, then `npx prisma migrate deploy`, load
+  the seed, build and `npx next start`. Set `AUTH_SECRET` and `AUTH_TRUST_HOST=true`. This is how the "Seen"
+  problems in the plan were reproduced. Task 5 makes the copy unnecessary.
+- **PayPal, Stripe, Resend and UploadThing are blocked.** To try the Stripe webhook, sign a made-up event with
+  `stripe.webhooks.generateTestHeaderString`.
+- **Only `gh api` (REST) works,** not `gh pr`.
+
+## How the tests work
+
+- They're in `tests/`, run in Node with ts-jest, and have shared data in `tests/fixtures.ts`.
+- **Everything outside is mocked** with `jest.mock`: `@/db/prisma`, `@/auth`, `next/headers`, `next/cache`, PayPal,
+  Stripe and Resend. A test shows that a query was *asked for*, not that it works.
+- `tests/mocks/query-string.js` stands in for `query-string`, which Jest can't load (it's an ES module).
+- ts-jest uses `isolatedModules`, so **tests don't check types.** Run `tsc` or a build as well.
+- There's no jsdom or Testing Library yet, so no component can be tested until they're added.
+
+## Gotchas
+
+- **Every function exported from a `'use server'` file can become a public address,** when a client component uses
+  it. Put helpers that aren't actions in another file.
+- **Don't import `auth.ts` in the middleware.** It uses Prisma and bcrypt, which the edge can't run. Shared parts go in
+  `auth.config.ts`.
+- **`getMyCart` throws without the `sessionCartId` cookie.** The middleware sets it on the first request, so code that
+  runs without the middleware, such as a webhook, can't use it.
+- **`cookies()` and `auth()` make a page dynamic.** The header uses `auth()`, so every shop page is.
+- **Prices are text.** `db/prisma.ts` turns Prisma's decimals into strings for products, carts, orders and items, but
+  not in `aggregate` or raw queries.
+- **`formatError`** reads Zod 3's `error.errors`, which Zod 4 renamed.
+- **`overrides` pins `next`.** Change it with the dependency, or the new version isn't installed.
+- **`next.config.ts` only allows pictures from `utfs.io`.** After an UploadThing upgrade, check the address it returns.
+- **The build stops without `STRIPE_SECRET_KEY` and `RESEND_API_KEY`,** because both clients are made when their file
+  loads.
+- **The build warns about `CompressionStream` in `jose`** on the edge. It's harmless.
