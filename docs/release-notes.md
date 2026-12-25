@@ -23,6 +23,7 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 
 - **An order is marked paid only once, by a completed payment of its exact total in US dollars.** PayPal payments are
   checked before the money is taken, and only cash on delivery orders can be marked paid by hand.
+  ([#12](https://github.com/jstoops/prostore/pull/12))
 - **Prices, names and quantities in a cart and an order come from the database.** They are checked again when the order is
   placed. If a price or the stock has changed, the shopper is shown the updated cart first.
   ([#11](https://github.com/jstoops/prostore/pull/11))
@@ -48,7 +49,7 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 ### Fixed
 
 - **Stripe:** opening an order again uses the same payment, the amount paid is kept with its cents, and the webhook no
-  longer fails when Stripe repeats an event.
+  longer fails when Stripe repeats an event. ([#12](https://github.com/jstoops/prostore/pull/12))
 - **A failed Place Order says why,** in place of doing nothing. ([#11](https://github.com/jstoops/prostore/pull/11))
 - **The shop didn't build or connect to its database** after the package updates in
   [#2](https://github.com/jstoops/prostore/pull/2). ([#4](https://github.com/jstoops/prostore/pull/4))
