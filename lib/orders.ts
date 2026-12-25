@@ -1,16 +1,28 @@
+import { z } from 'zod';
 import { prisma } from '@/db/prisma';
 import { sendPurchaseReceipt } from '@/email';
 import { PaymentResult, ShippingAddress } from '@/types';
 
+// A payment that this order can't take. Trying again won't help
+export class PaymentError extends Error {}
+
 // Not a server action, so that the browser can't call it. Whoever calls it
-// checks that the order was paid
+// checks that the payment was completed. This checks that it's for the whole
+// order, and uses it once
 export async function updateOrderToPaid({
   orderId,
   paymentResult,
+  currency,
 }: {
   orderId: string;
   paymentResult?: PaymentResult;
-}) {
+  currency?: string;
+}): Promise<void> {
+  // Prisma would match any order without an id
+  if (!z.guid().safeParse(orderId).success) {
+    throw new PaymentError('Order not found');
+  }
+
   // Get order from database
   const order = await prisma.order.findFirst({
     where: {
@@ -21,12 +33,37 @@ export async function updateOrderToPaid({
     },
   });
 
-  if (!order) throw new Error('Order not found');
+  if (!order) throw new PaymentError('Order not found');
 
-  if (order.isPaid) throw new Error('Order is already paid');
+  if (order.isPaid) {
+    // The same payment can be reported more than once
+    const paidBy = (order.paymentResult as PaymentResult | null)?.id;
+    if (paymentResult && paymentResult.id === paidBy) return;
+
+    throw new PaymentError('Order is already paid');
+  }
+
+  if (
+    paymentResult &&
+    (currency?.toUpperCase() !== 'USD' ||
+      Number(paymentResult.pricePaid) !== Number(order.totalPrice))
+  ) {
+    throw new PaymentError("The payment doesn't match the order's total");
+  }
 
   // Transaction to update order and account for product stock
-  await prisma.$transaction(async (tx) => {
+  const updated = await prisma.$transaction(async (tx) => {
+    // Set the order to paid, unless another payment just did
+    const { count } = await tx.order.updateMany({
+      where: { id: orderId, isPaid: false },
+      data: {
+        isPaid: true,
+        paidAt: new Date(),
+        paymentResult,
+      },
+    });
+    if (count === 0) return false;
+
     // Iterate over products and update stock
     for (const item of order.orderitems) {
       await tx.product.update({
@@ -35,16 +72,11 @@ export async function updateOrderToPaid({
       });
     }
 
-    // Set the order to paid
-    await tx.order.update({
-      where: { id: orderId },
-      data: {
-        isPaid: true,
-        paidAt: new Date(),
-        paymentResult,
-      },
-    });
+    return true;
   });
+
+  // Look again at who paid it
+  if (!updated) return updateOrderToPaid({ orderId, paymentResult, currency });
 
   // Get updated order after transaction
   const updatedOrder = await prisma.order.findFirst({

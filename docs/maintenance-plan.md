@@ -3,7 +3,7 @@
 How Prostore is being tested, secured and fixed, and what to do next. What has been
 done is in the [release notes](release-notes.md), and how to release and run the
 shop in the [runbook](runbook.md). For the practical details needed to pick the
-work up in a new session, see [session-handoff.md](session-handoff.md).
+work up in a new session, and what to do next, see [session-handoff.md](session-handoff.md).
 
 **The repository is public.** A security weakness that isn't fixed yet is never
 described here, in a commit or in a pull request. See
@@ -15,8 +15,8 @@ Checked 2026-12-24, with the build fix and CI in place.
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm run test:coverage`) | 206 pass, 3 skipped (they need PayPal sandbox keys) |
-| Coverage of the files it measures | 99.0% lines and statements, 97.9% branches, 97.3% functions. Minimums: 98 / 98 / 90 / 95 |
+| Unit tests (`npm run test:coverage`) | 229 pass, 3 skipped (they need PayPal sandbox keys) |
+| Coverage of the files it measures | 99.1% lines and statements, 98.6% branches, 97.4% functions. Minimums: 98 / 98 / 90 / 95 |
 | Lint (`npm run lint`) | clean |
 | Types (`npm run typecheck`) | clean |
 | Build (`npm run build`) | works, without a database |
@@ -34,8 +34,8 @@ or migration has ever been tested against PostgreSQL.
 The same loop for every area:
 
 1. **Read the code first, then write tests for what it *should* do**, not for what it
-   does now. Some tests lock in today's bugs: `stripe-webhook.test.ts` expects a payment
-   recorded as whole dollars (`'26'`). Correct those with the fix.
+   does now. When a test locks in one of today's bugs, correct it
+   with the fix.
 2. **Prove each test catches its bug.** Run it against the old code and see it fail, then
    apply the fix.
 3. **Fix the smallest thing that makes the test pass.** List anything else found as a
@@ -57,16 +57,17 @@ Principles behind the fixes:
 
 ## Next steps
 
-In priority order.
+In priority order, except that turning deployments back on (task 1) waits for the security fixes (task 4), and the UAT script
+(task 8) follows it on the QA site.
 
 | # | Task | State |
 |---|---|---|
 | 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | builds; turning deployments on is left |
 | 2 | [Add CI](#2-add-ci) | done, but for the ruleset on `main` |
 | 3 | [First package run](#3-first-package-run) | done |
-| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; first two areas done, the rest to do |
+| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; first three areas done, the rest to do |
 | 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | to do |
-| 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | to do |
+| 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | five fixed with task 4; orders and stock next |
 | 7 | [Test the important functionality](#7-test-the-important-functionality) | to do, with tasks 4 to 6 |
 | 8 | [Do the UAT script once](#8-do-the-uat-script-once) | to do on the QA site; required before production |
 | 9 | [Clean up](#9-clean-up) | to do |
@@ -135,7 +136,7 @@ tests pass, and fail without the change:
 |---|---|
 | Who may do what (**done**, in `access.test.ts` and `auth-guard.test.ts`) | For **every** exported server action and route: a guest, a shopper, another shopper and an admin each get exactly what the [specification](specification.md#security) says. Make the list from the code, so a new action without a test fails |
 | Prices and quantities (**done**, in `cart.actions.test.ts` and `order.actions.test.ts`) | An order's names, prices and totals come from the database whatever the browser sends. Quantities are whole, above zero and within stock |
-| Payments | An order is marked paid only for a completed payment, for that order, of the right amount and currency, once |
+| Payments (**done**, in `order.actions.test.ts`, `stripe.test.ts` and `stripe-webhook.test.ts`) | An order is marked paid only for a completed payment, for that order, of the right amount and currency, once |
 | Accounts and sessions | Rules for passwords, limits on guessing them, and what ends a session: signing out, a changed role, a deleted account |
 | Data sent to the browser | Each action and page returns only the fields it needs, and unexpected errors only a general message |
 | Uploads | Who may upload, what, and how much |
@@ -170,10 +171,11 @@ PostgreSQL. "Read" means it was found in the code and still needs reproducing.
 | F-02 | Sending Place Order twice makes two orders from one cart. The button never shows that it's busy, because `useFormStatus` doesn't work with `onSubmit` | Seen | Claim the cart in the transaction, and disable the button |
 | F-03 | **Fixed** with prices and quantities. If placing the order failed, the shopper saw nothing | Read | It's shown as a toast |
 | F-04 | Deleting a product removes its lines from past orders, and deleting an account removes its orders | Seen | Keep the orders: `onDelete: SetNull` or `Restrict`, with a migration |
-| F-05 | When Stripe sends an event again, the webhook answers 500, so Stripe keeps retrying. So does a charge that has no order, and a bad signature (which should be 400) | Seen | Answer 200 for an order that this payment already paid |
-| F-06 | The webhook records the amount paid in whole dollars: $12.34 as `12` | Seen | `toFixed(2)`, and correct the test |
-| F-07 | Each visit to an unpaid Stripe order starts a new Stripe payment, so a shopper with two tabs could pay twice | Read | Keep the payment's id on the order and use it again |
+| F-05 | **Fixed** with payments. The webhook answered 500 to repeated events, charges without an order and bad signatures | Seen | 200 for what a retry can't help, 400 for a bad signature |
+| F-06 | **Fixed** with payments. The webhook recorded the amount paid in whole dollars | Seen | Dollars and cents |
+| F-07 | **Fixed** with payments. Each visit to an unpaid Stripe order started a new Stripe payment | Read | The payment's id is kept on the order, and used again |
 | F-08 | The receipt email isn't waited for. A failure is lost, and Vercel may stop the function before it's sent | Read | Wait for it, or use `after()`, and log a failure without failing the payment |
+| F-30 | If PayPal has the money but it's still pending, or the shop fails just then, the order stays unpaid and nothing corrects it later. It's only in the log | Read | A PayPal webhook for completed captures, which marks the order paid as Stripe's does |
 
 **Shopping and accounts**
 
@@ -212,7 +214,7 @@ In order of what a mistake would cost. Each row is done with the task that touch
 | Priority | Functionality | Tested now | To add |
 |---|---|---|---|
 | 1 | Placing an order | The steps, with a stand-in for the database | Database tests: prices, stock, two orders at once, a failure part-way that leaves nothing behind |
-| 1 | Paying: PayPal, Stripe, cash | The expected path, and mismatched PayPal ids | Every refusal in [task 4](#4-security-review-and-fixes), repeated events, PayPal or Stripe down |
+| 1 | Paying: PayPal, Stripe, cash | The expected path, every refusal, and repeated events | PayPal's sandbox and Stripe's test mode, and two payments at once in the database tests |
 | 1 | Who may do what | Admin pages' guard, protected paths | The table of every action by every kind of user (task 4) |
 | 2 | Registering, signing in and out | The actions and callbacks | Browser test, email case, return to the page they came from |
 | 2 | Cart | Prices, adding, removing | Changed prices, a deleted product, guest cart to account |
@@ -365,3 +367,4 @@ When one is decided, move the answer to the document it belongs to.
 | 8 | Accessibility standard, and how old a browser must work? | WCAG 2.2 AA | NFR-32, NFR-33 |
 | 9 | How long are accounts and orders kept, and how does a shopper get or delete theirs? | | a release |
 | 10 | The home page promises a 30-day money back guarantee and 24/7 support, which nothing in the shop handles. Keep them? | | a release |
+| 11 | Limits on guessing passwords need somewhere to count: a shared store such as Upstash, or Vercel's firewall? | Vercel's firewall, if the plan has it | task 4, accounts and sessions |

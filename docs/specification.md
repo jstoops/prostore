@@ -112,9 +112,9 @@ The shop doesn't do these today:
 
 | ID | Requirement | For | Tested by | Gap |
 |---|---|---|---|---|
-| FR-30 | The shopper can pay with PayPal from the order page, in US dollars, for the order's total | BR-04 | [orders]: “creates a PayPal order and stores the id”<br>[orders]: “captures a completed PayPal payment and marks the order paid”<br>[PayPal]: “creates a capture order for the given price”<br>UAT 14, 15 | |
-| FR-31 | The shopper can pay by card with Stripe from the order page. Stripe's webhook marks the order paid | BR-04 | [webhook]: “marks the order paid when a charge succeeds”<br>[webhook]: “ignores other event types”<br>UAT 19 | F-05, F-06, F-07 |
-| FR-32 | With cash on delivery, an admin records the payment | BR-04 | [orders]: “marks a cash order paid without a payment result”<br>UAT 23 | |
+| FR-30 | The shopper can pay with PayPal from the order page, in US dollars, for the order's total | BR-04 | [orders]: “creates a PayPal order and stores the id”<br>[orders]: “captures a completed PayPal payment and marks the order paid”<br>[orders]: “takes no money unless the payment is the one kept on an unpaid PayPal order”<br>[PayPal]: “creates a capture order for the given price”<br>UAT 14, 15 | F-30 |
+| FR-31 | The shopper can pay by card with Stripe from the order page. Stripe's webhook marks the order paid | BR-04 | [webhook]: “marks the order paid when a charge succeeds”<br>[webhook]: “ignores other event types”<br>[Stripe]: “uses the same payment again when the page is opened again”<br>UAT 19 | |
+| FR-32 | With cash on delivery, an admin records the payment. Other orders can't be marked paid by hand | BR-04 | [orders]: “only lets an admin mark cash orders as paid”<br>[orders]: “marks a cash order paid without a payment result”<br>UAT 23 | |
 | FR-33 | Paying lowers the stock of each item, together with marking the order paid | BR-05 | [orders]: “captures a completed PayPal payment and marks the order paid”<br>UAT 16 | To change with F-01 |
 | FR-34 | The shopper gets a receipt by email when the order is paid | BR-06 | [email]: “sends an order confirmation to the buyer”<br>UAT 15 | F-08 |
 
@@ -164,9 +164,9 @@ table in [`access.test.ts`](../tests/access.test.ts), and UAT 25 to 28.
 
 | ID | Requirement | For | Tested by | Gap |
 |---|---|---|---|---|
-| NFR-20 | Money is rounded to the cent | BR-03 | [utils]: “rounds numbers and numeric strings to two decimal places” | F-06 |
-| NFR-21 | Orders and payments at the same moment never oversell, order twice or pay twice | BR-04, BR-05 | None | F-01, F-02, F-07 |
-| NFR-22 | If PayPal, Stripe or Resend can't be reached, the shopper is told and no order is lost | BR-09 | [orders]: “reports a missing order or a PayPal failure” | F-08 |
+| NFR-20 | Money is rounded to the cent | BR-03 | [utils]: “rounds numbers and numeric strings to two decimal places” | |
+| NFR-21 | Orders and payments at the same moment never oversell, order twice or pay twice | BR-04, BR-05 | [orders]: “accepts the same payment twice, and refuses a second one”<br>[orders]: “takes no stock when another payment arrives first” | F-01, F-02 |
+| NFR-22 | If PayPal, Stripe or Resend can't be reached, the shopper is told and no order is lost | BR-09 | [orders]: “reports a missing order or a PayPal failure”<br>[webhook]: “fails when the order could not be saved, so that Stripe sends it again” | F-08, F-30 |
 | NFR-23 | An address that isn't valid shows "not found", not an error | BR-09 | None | F-14 |
 | NFR-25 | Orders and accounts can be restored after a failure | BR-09 | **Not tested.** No target yet | |
 
@@ -214,7 +214,7 @@ table in [`access.test.ts`](../tests/access.test.ts), and UAT 25 to 28.
 
 ## Gaps
 
-Requirements with **no test at all**: FR-03, FR-06, FR-55, NFR-21, NFR-23, NFR-25, NFR-33 and
+Requirements with **no test at all**: FR-03, FR-06, FR-55, NFR-23, NFR-25, NFR-33 and
 NFR-41. NFR-32 is only in the UAT script.
 
 What the shop does wrong is in the Gap columns above, and the order to fix it in the
@@ -227,6 +227,7 @@ What the shop does wrong is in the Gap columns above, and the order to fix it in
 [products]: ../tests/product.actions.test.ts
 [reviews]: ../tests/review.actions.test.ts
 [sign-in]: ../tests/auth.test.ts
+[Stripe]: ../tests/stripe.test.ts
 [users]: ../tests/user.actions.test.ts
 [utils]: ../tests/utils.test.ts
 [validators]: ../tests/validators.test.ts

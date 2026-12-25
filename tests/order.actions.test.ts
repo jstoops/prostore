@@ -6,6 +6,7 @@ jest.mock('@/db/prisma', () => ({
       count: jest.fn(),
       aggregate: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
       delete: jest.fn(),
     },
     product: { count: jest.fn(), findMany: jest.fn() },
@@ -75,6 +76,9 @@ import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { revalidatePath } from 'next/cache';
 import { address, cartItem, productRecord } from './fixtures';
 
+const ORDER_ID = '11111111-1111-4111-8111-111111111111';
+const MISSING_ID = '22222222-2222-4222-8222-222222222222';
+
 const cart = {
   id: 'cart-1',
   items: [cartItem()],
@@ -91,9 +95,10 @@ const buyer = {
 };
 
 const orderRecord = {
-  id: 'order-1',
+  id: ORDER_ID,
   isPaid: false,
   isDelivered: false,
+  paymentMethod: 'PayPal',
   totalPrice: '78.99',
   paymentResult: { id: 'PAY-1', status: '', email_address: '', pricePaid: '0' },
   shippingAddress: address,
@@ -104,12 +109,18 @@ const orderRecord = {
   user: { name: 'Jane', email: 'jane@example.com' },
 };
 
-const capture = {
+const captured = {
+  status: 'COMPLETED',
+  amount: { value: '78.99', currency_code: 'USD' },
+};
+
+const captureOf = (one: unknown) => ({
   id: 'PAY-1',
   status: 'COMPLETED',
   payer: { email_address: 'jane@example.com' },
-  purchase_units: [{ payments: { captures: [{ amount: { value: '78.99' } }] } }],
-};
+  purchase_units: [{ payments: { captures: [one] } }],
+});
+const capture = captureOf(captured);
 
 // Who may do what is in access.test.ts. These run as an admin
 beforeEach(() => {
@@ -169,7 +180,7 @@ describe('createOrder', () => {
 
   it('creates the order, copies cart lines, and clears the cart', async () => {
     const tx = {
-      order: { create: jest.fn().mockResolvedValue({ id: 'order-1' }) },
+      order: { create: jest.fn().mockResolvedValue({ id: ORDER_ID }) },
       orderItem: { create: jest.fn().mockResolvedValue({}) },
       cart: { update: jest.fn().mockResolvedValue({}) },
     };
@@ -180,7 +191,7 @@ describe('createOrder', () => {
     await expect(createOrder()).resolves.toEqual({
       success: true,
       message: 'Order created',
-      redirectTo: '/order/order-1',
+      redirectTo: `/order/${ORDER_ID}`,
     });
 
     expect(tx.order.create).toHaveBeenCalledWith({
@@ -195,7 +206,7 @@ describe('createOrder', () => {
       }),
     });
     expect(tx.orderItem.create).toHaveBeenCalledWith({
-      data: { ...cartItem(), price: '59.99', orderId: 'order-1' },
+      data: { ...cartItem(), price: '59.99', orderId: ORDER_ID },
     });
     expect(tx.cart.update).toHaveBeenCalledWith({
       where: { id: 'cart-1' },
@@ -211,7 +222,7 @@ describe('createOrder', () => {
 
   it('takes names and pictures from the products, not the cart', async () => {
     const tx = {
-      order: { create: jest.fn().mockResolvedValue({ id: 'order-1' }) },
+      order: { create: jest.fn().mockResolvedValue({ id: ORDER_ID }) },
       orderItem: { create: jest.fn() },
       cart: { update: jest.fn() },
     };
@@ -223,7 +234,7 @@ describe('createOrder', () => {
 
     await expect(createOrder()).resolves.toMatchObject({ success: true });
     expect(tx.orderItem.create).toHaveBeenCalledWith({
-      data: { ...cartItem(), orderId: 'order-1' },
+      data: { ...cartItem(), orderId: ORDER_ID },
     });
   });
 
@@ -284,9 +295,9 @@ describe('createOrder', () => {
 describe('PayPal orders', () => {
   it('loads an order with its items and buyer', async () => {
     (prisma.order.findFirst as jest.Mock).mockResolvedValue(orderRecord);
-    await expect(getOrderById('order-1')).resolves.toMatchObject({ id: 'order-1' });
+    await expect(getOrderById(ORDER_ID)).resolves.toMatchObject({ id: ORDER_ID });
     expect(prisma.order.findFirst).toHaveBeenCalledWith({
-      where: { id: 'order-1' },
+      where: { id: ORDER_ID },
       include: {
         orderitems: true,
         user: { select: { name: true, email: true } },
@@ -294,38 +305,38 @@ describe('PayPal orders', () => {
     });
 
     (prisma.order.findFirst as jest.Mock).mockResolvedValue(null);
-    await expect(getOrderById('missing')).resolves.toBeNull();
+    await expect(getOrderById(MISSING_ID)).resolves.toBeNull();
   });
 
   it('creates a PayPal order and stores the id', async () => {
     (prisma.order.findFirst as jest.Mock).mockResolvedValue(orderRecord);
     (paypal.createOrder as jest.Mock).mockResolvedValue({ id: 'PAY-1' });
-    (prisma.order.update as jest.Mock).mockResolvedValue({});
+    (prisma.order.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
 
-    await expect(createPayPalOrder('order-1')).resolves.toEqual({
+    await expect(createPayPalOrder(ORDER_ID)).resolves.toEqual({
       success: true,
       message: 'Item order created successfully',
       data: 'PAY-1',
     });
     expect(paypal.createOrder).toHaveBeenCalledWith(78.99);
-    expect(prisma.order.update).toHaveBeenCalledWith({
-      where: { id: 'order-1' },
+    expect(prisma.order.updateMany).toHaveBeenCalledWith({
+      where: { id: ORDER_ID, isPaid: false },
       data: {
-        paymentResult: { id: 'PAY-1', email_address: '', status: '', pricePaid: 0 },
+        paymentResult: { id: 'PAY-1', email_address: '', status: '', pricePaid: '0' },
       },
     });
   });
 
   it('reports a missing order or a PayPal failure', async () => {
     (prisma.order.findFirst as jest.Mock).mockResolvedValue(null);
-    await expect(createPayPalOrder('missing')).resolves.toEqual({
+    await expect(createPayPalOrder(MISSING_ID)).resolves.toEqual({
       success: false,
       message: 'Order not found',
     });
 
     (prisma.order.findFirst as jest.Mock).mockResolvedValue(orderRecord);
     (paypal.createOrder as jest.Mock).mockRejectedValue(new Error('paypal down'));
-    await expect(createPayPalOrder('order-1')).resolves.toEqual({
+    await expect(createPayPalOrder(ORDER_ID)).resolves.toEqual({
       success: false,
       message: 'paypal down',
     });
@@ -336,14 +347,14 @@ describe('PayPal orders', () => {
     (paypal.capturePayment as jest.Mock).mockResolvedValue(capture);
     const tx = {
       product: { update: jest.fn().mockResolvedValue({}) },
-      order: { update: jest.fn().mockResolvedValue({}) },
+      order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     };
     (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (client: typeof tx) => unknown) =>
       fn(tx)
     );
 
     await expect(
-      approvePayPalOrder('order-1', { orderID: 'PAY-1' })
+      approvePayPalOrder(ORDER_ID, { orderID: 'PAY-1' })
     ).resolves.toEqual({ success: true, message: 'Your order has been paid' });
 
     expect(tx.product.update).toHaveBeenNthCalledWith(1, {
@@ -354,8 +365,8 @@ describe('PayPal orders', () => {
       where: { id: 'prod-2' },
       data: { stock: { increment: -1 } },
     });
-    expect(tx.order.update).toHaveBeenCalledWith({
-      where: { id: 'order-1' },
+    expect(tx.order.updateMany).toHaveBeenCalledWith({
+      where: { id: ORDER_ID, isPaid: false },
       data: {
         isPaid: true,
         paidAt: expect.any(Date),
@@ -368,41 +379,85 @@ describe('PayPal orders', () => {
       },
     });
     expect(sendPurchaseReceipt).toHaveBeenCalledWith({
-      order: expect.objectContaining({ id: 'order-1' }),
+      order: expect.objectContaining({ id: ORDER_ID }),
     });
-    expect(revalidatePath).toHaveBeenCalledWith('/order/order-1');
+    expect(revalidatePath).toHaveBeenCalledWith(`/order/${ORDER_ID}`);
   });
 
-  it('rejects captures that do not match the stored PayPal order', async () => {
-    (prisma.order.findFirst as jest.Mock).mockResolvedValue(null);
-    await expect(approvePayPalOrder('missing', { orderID: 'PAY-1' })).resolves.toEqual({
-      success: false,
-      message: 'Order not found',
+  it('takes no money unless the payment is the one kept on an unpaid PayPal order', async () => {
+    const approve = (id = 'PAY-1') => approvePayPalOrder(ORDER_ID, { orderID: id });
+    const find = prisma.order.findFirst as jest.Mock;
+
+    find.mockResolvedValue(null);
+    await expect(approve()).resolves.toEqual({ success: false, message: 'Order not found' });
+
+    find.mockResolvedValue(orderRecord);
+    await expect(approve('OTHER')).resolves.toMatchObject({
+      message: expect.stringContaining('out of date'),
     });
 
+    find.mockResolvedValue({ ...orderRecord, paymentResult: null });
+    await expect(approve(undefined as unknown as string)).resolves.toMatchObject({ success: false });
+
+    find.mockResolvedValue({ ...orderRecord, isPaid: true });
+    await expect(approve()).resolves.toEqual({
+      success: false,
+      message: 'Order is already paid',
+    });
+
+    find.mockResolvedValue({ ...orderRecord, paymentMethod: 'Stripe' });
+    await expect(approve()).resolves.toMatchObject({ success: false });
+
+    expect(paypal.capturePayment).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, unknown]>([
+    ['nothing', null],
+    ['another payment', { ...capture, id: 'OTHER' }],
+    ['a payment that is not completed', { ...capture, status: 'PENDING' }],
+    ['no capture', { ...capture, purchase_units: [] }],
+    ['money that is still pending', captureOf({ ...captured, status: 'PENDING' })],
+    [
+      'a smaller amount',
+      captureOf({ ...captured, amount: { value: '0.01', currency_code: 'USD' } }),
+    ],
+    [
+      'another currency',
+      captureOf({ ...captured, amount: { value: '78.99', currency_code: 'JPY' } }),
+    ],
+    ['no amount', captureOf({ status: 'COMPLETED' })],
+  ])('does not mark the order paid for %s, and logs it', async (_what, answer) => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     (prisma.order.findFirst as jest.Mock).mockResolvedValue(orderRecord);
-    (paypal.capturePayment as jest.Mock).mockResolvedValue({
-      ...capture,
-      id: 'OTHER',
-    });
-    await expect(approvePayPalOrder('order-1', { orderID: 'OTHER' })).resolves.toEqual({
-      success: false,
-      message: 'Error in PayPal payment',
-    });
+    (paypal.capturePayment as jest.Mock).mockResolvedValue(answer);
 
-    (paypal.capturePayment as jest.Mock).mockResolvedValue({
-      ...capture,
-      status: 'PENDING',
-    });
-    await expect(approvePayPalOrder('order-1', { orderID: 'PAY-1' })).resolves.toEqual({
+    await expect(approvePayPalOrder(ORDER_ID, { orderID: 'PAY-1' })).resolves.toMatchObject({
       success: false,
-      message: 'Error in PayPal payment',
     });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      'PayPal payment not used:',
+      'PAY-1',
+      'order:',
+      ORDER_ID,
+      expect.any(Error)
+    );
+  });
 
-    (paypal.capturePayment as jest.Mock).mockResolvedValue(null);
-    await expect(approvePayPalOrder('order-1', { orderID: 'PAY-1' })).resolves.toEqual({
+  it('starts no PayPal payment for an order that is paid or paid another way', async () => {
+    for (const change of [{ isPaid: true }, { paymentMethod: 'CashOnDelivery' }]) {
+      (prisma.order.findFirst as jest.Mock).mockResolvedValue({ ...orderRecord, ...change });
+      await expect(createPayPalOrder(ORDER_ID)).resolves.toMatchObject({ success: false });
+    }
+    expect(paypal.createOrder).not.toHaveBeenCalled();
+
+    // Paid while PayPal was answering
+    (prisma.order.findFirst as jest.Mock).mockResolvedValue(orderRecord);
+    (paypal.createOrder as jest.Mock).mockResolvedValue({ id: 'PAY-2' });
+    (prisma.order.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+    await expect(createPayPalOrder(ORDER_ID)).resolves.toEqual({
       success: false,
-      message: 'Error in PayPal payment',
+      message: 'Order is already paid',
     });
   });
 });
@@ -410,10 +465,10 @@ describe('PayPal orders', () => {
 describe('updateOrderToPaid', () => {
   it('throws when the order is missing, already paid, or disappears after payment', async () => {
     (prisma.order.findFirst as jest.Mock).mockResolvedValueOnce(null);
-    await expect(updateOrderToPaid({ orderId: 'missing' })).rejects.toThrow('Order not found');
+    await expect(updateOrderToPaid({ orderId: MISSING_ID })).rejects.toThrow('Order not found');
 
     (prisma.order.findFirst as jest.Mock).mockResolvedValueOnce({ ...orderRecord, isPaid: true });
-    await expect(updateOrderToPaid({ orderId: 'order-1' })).rejects.toThrow(
+    await expect(updateOrderToPaid({ orderId: ORDER_ID })).rejects.toThrow(
       'Order is already paid'
     );
 
@@ -422,43 +477,95 @@ describe('updateOrderToPaid', () => {
       .mockResolvedValueOnce(null);
     (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (client: {
       product: { update: jest.Mock };
-      order: { update: jest.Mock };
+      order: { updateMany: jest.Mock };
     }) => unknown) =>
       fn({
         product: { update: jest.fn() },
-        order: { update: jest.fn() },
+        order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       })
     );
-    await expect(updateOrderToPaid({ orderId: 'order-1' })).rejects.toThrow('Order not found');
+    await expect(updateOrderToPaid({ orderId: ORDER_ID })).rejects.toThrow('Order not found');
     expect(sendPurchaseReceipt).not.toHaveBeenCalled();
   });
 
-  it('marks a cash order paid without a payment result', async () => {
+  const payment = { id: 'ch_1', status: 'COMPLETED', email_address: '', pricePaid: '78.99' };
+
+  it('never looks for an order without a valid id', async () => {
+    for (const id of [undefined, '', 'abc']) {
+      await expect(updateOrderToPaid({ orderId: id as string })).rejects.toThrow('Order not found');
+    }
+    expect(prisma.order.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('accepts the same payment twice, and refuses a second one', async () => {
+    (prisma.order.findFirst as jest.Mock).mockResolvedValue({
+      ...orderRecord,
+      isPaid: true,
+      paymentResult: payment,
+    });
+    const paid = { orderId: ORDER_ID, currency: 'usd', paymentResult: payment };
+    await expect(updateOrderToPaid(paid)).resolves.toBeUndefined();
+    await expect(
+      updateOrderToPaid({ ...paid, paymentResult: { ...payment, id: 'ch_2' } })
+    ).rejects.toThrow('Order is already paid');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('takes no stock when another payment arrives first', async () => {
+    (prisma.order.findFirst as jest.Mock)
+      .mockResolvedValueOnce(orderRecord)
+      .mockResolvedValueOnce({ ...orderRecord, isPaid: true, paymentResult: { id: 'ch_other' } });
+    const tx = {
+      product: { update: jest.fn() },
+      order: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    };
+    (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(tx));
+
+    await expect(
+      updateOrderToPaid({ orderId: ORDER_ID, currency: 'usd', paymentResult: payment })
+    ).rejects.toThrow('Order is already paid');
+    expect(tx.product.update).not.toHaveBeenCalled();
+    expect(sendPurchaseReceipt).not.toHaveBeenCalled();
+  });
+
+  it('only lets an admin mark cash orders as paid', async () => {
     (prisma.order.findFirst as jest.Mock).mockResolvedValue(orderRecord);
+    await expect(updateOrderToPaidCOD(ORDER_ID)).resolves.toEqual({
+      success: false,
+      message: 'Only cash on delivery orders can be marked as paid',
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('marks a cash order paid without a payment result', async () => {
+    (prisma.order.findFirst as jest.Mock).mockResolvedValue({
+      ...orderRecord,
+      paymentMethod: 'CashOnDelivery',
+    });
     const tx = {
       product: { update: jest.fn().mockResolvedValue({}) },
-      order: { update: jest.fn().mockResolvedValue({}) },
+      order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     };
     (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (client: typeof tx) => unknown) =>
       fn(tx)
     );
 
-    await expect(updateOrderToPaidCOD('order-1')).resolves.toEqual({
+    await expect(updateOrderToPaidCOD(ORDER_ID)).resolves.toEqual({
       success: true,
       message: 'Order marked as paid',
     });
-    expect(tx.order.update).toHaveBeenCalledWith({
-      where: { id: 'order-1' },
+    expect(tx.order.updateMany).toHaveBeenCalledWith({
+      where: { id: ORDER_ID, isPaid: false },
       data: {
         isPaid: true,
         paidAt: expect.any(Date),
         paymentResult: undefined,
       },
     });
-    expect(revalidatePath).toHaveBeenCalledWith('/order/order-1');
+    expect(revalidatePath).toHaveBeenCalledWith(`/order/${ORDER_ID}`);
 
     (prisma.order.findFirst as jest.Mock).mockResolvedValue(null);
-    await expect(updateOrderToPaidCOD('missing')).resolves.toEqual({
+    await expect(updateOrderToPaidCOD(MISSING_ID)).resolves.toEqual({
       success: false,
       message: 'Order not found',
     });
@@ -471,11 +578,11 @@ describe('order queries and fulfillment', () => {
     await expect(getMyOrders({ page: 1 })).rejects.toThrow('User is not authenticated');
 
     (auth as jest.Mock).mockResolvedValue({ user: { id: 'user-1' } });
-    (prisma.order.findMany as jest.Mock).mockResolvedValue([{ id: 'order-1' }]);
+    (prisma.order.findMany as jest.Mock).mockResolvedValue([{ id: ORDER_ID }]);
     (prisma.order.count as jest.Mock).mockResolvedValue(13);
 
     await expect(getMyOrders({ page: 2, limit: 10 })).resolves.toEqual({
-      data: [{ id: 'order-1' }],
+      data: [{ id: ORDER_ID }],
       totalPages: 2,
     });
     expect(prisma.order.findMany).toHaveBeenCalledWith({
@@ -495,14 +602,14 @@ describe('order queries and fulfillment', () => {
       { month: '01/24', totalSales: 100 },
       { month: '02/24', totalSales: '20.5' },
     ]);
-    (prisma.order.findMany as jest.Mock).mockResolvedValue([{ id: 'order-1' }]);
+    (prisma.order.findMany as jest.Mock).mockResolvedValue([{ id: ORDER_ID }]);
 
     await expect(getOrderSummary()).resolves.toEqual({
       ordersCount: 4,
       productsCount: 8,
       usersCount: 3,
       totalSales: { _sum: { totalPrice: 120 } },
-      latestSales: [{ id: 'order-1' }],
+      latestSales: [{ id: ORDER_ID }],
       salesData: [
         { month: '01/24', totalSales: 100 },
         { month: '02/24', totalSales: 20.5 },
@@ -516,11 +623,11 @@ describe('order queries and fulfillment', () => {
   });
 
   it('searches and pages all orders', async () => {
-    (prisma.order.findMany as jest.Mock).mockResolvedValue([{ id: 'order-1' }]);
+    (prisma.order.findMany as jest.Mock).mockResolvedValue([{ id: ORDER_ID }]);
     (prisma.order.count as jest.Mock).mockResolvedValue(5);
 
     await expect(getAllOrders({ page: 1, query: 'Jane', limit: 2 })).resolves.toEqual({
-      data: [{ id: 'order-1' }],
+      data: [{ id: ORDER_ID }],
       totalPages: 3,
     });
     expect(prisma.order.findMany).toHaveBeenCalledWith({
@@ -539,14 +646,14 @@ describe('order queries and fulfillment', () => {
 
   it('deletes an order', async () => {
     (prisma.order.delete as jest.Mock).mockResolvedValue({});
-    await expect(deleteOrder('order-1')).resolves.toEqual({
+    await expect(deleteOrder(ORDER_ID)).resolves.toEqual({
       success: true,
       message: 'Order deleted successfully',
     });
     expect(revalidatePath).toHaveBeenCalledWith('/admin/orders');
 
     (prisma.order.delete as jest.Mock).mockRejectedValue(new Error('cannot delete'));
-    await expect(deleteOrder('order-1')).resolves.toEqual({
+    await expect(deleteOrder(ORDER_ID)).resolves.toEqual({
       success: false,
       message: 'cannot delete',
     });
@@ -554,27 +661,27 @@ describe('order queries and fulfillment', () => {
 
   it('marks a paid order delivered', async () => {
     (prisma.order.findFirst as jest.Mock).mockResolvedValue(null);
-    await expect(deliverOrder('missing')).resolves.toEqual({
+    await expect(deliverOrder(MISSING_ID)).resolves.toEqual({
       success: false,
       message: 'Order not found',
     });
 
     (prisma.order.findFirst as jest.Mock).mockResolvedValue({ ...orderRecord, isPaid: false });
-    await expect(deliverOrder('order-1')).resolves.toEqual({
+    await expect(deliverOrder(ORDER_ID)).resolves.toEqual({
       success: false,
       message: 'Order is not paid',
     });
 
     (prisma.order.findFirst as jest.Mock).mockResolvedValue({ ...orderRecord, isPaid: true });
     (prisma.order.update as jest.Mock).mockResolvedValue({});
-    await expect(deliverOrder('order-1')).resolves.toEqual({
+    await expect(deliverOrder(ORDER_ID)).resolves.toEqual({
       success: true,
       message: 'Order has been marked delivered',
     });
     expect(prisma.order.update).toHaveBeenCalledWith({
-      where: { id: 'order-1' },
+      where: { id: ORDER_ID },
       data: { isDelivered: true, deliveredAt: expect.any(Date) },
     });
-    expect(revalidatePath).toHaveBeenCalledWith('/order/order-1');
+    expect(revalidatePath).toHaveBeenCalledWith(`/order/${ORDER_ID}`);
   });
 });
