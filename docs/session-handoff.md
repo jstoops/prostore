@@ -11,7 +11,7 @@ The code was reviewed and these documents written (#3). The build is fixed, CI a
 the packages are up to date within their major versions, and Zod is on 4. `npm audit` is clean.
 
 **Start here:** the security fixes ([task 4](maintenance-plan.md#4-security-review-and-fixes)), before the functionality ones.
-Who may do what is done; prices and quantities come next.
+Who may do what, and prices and quantities, are done; payments come next.
 
 **The maintainer's original [implementation-plan.md](implementation-plan.md) is in** (#9), as rough notes. Parts are out of date, so don't follow
 it as instructions. Tidying it, and moving its reasons to the specification and the architecture, is
@@ -59,7 +59,7 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
 
 - **The hosted database can't be reached,** and its address must never be pasted into the chat.
 - **To run the real shop,** use the container's PostgreSQL 16. `db/prisma.ts` only speaks to Neon, so in a
-  **throwaway copy** replace the adapter with a plain `new PrismaClient()`, then `npx prisma migrate deploy`, load
+  **throwaway copy** (with its own `node_modules`, not a link) replace the adapter with a plain `new PrismaClient()`, then `npx prisma migrate deploy`, load
   the seed, build and `npx next start`. Set `AUTH_SECRET` and `AUTH_TRUST_HOST=true`. This is how the "Seen"
   problems in the plan were reproduced. Task 5 makes the copy unnecessary.
 - **PayPal, Stripe, Resend and UploadThing are blocked.** To try the Stripe webhook, sign a made-up event with
@@ -79,7 +79,7 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
 
 - **Every function exported from a `'use server'` file can become a public address.** Start it with a check from
   `lib/auth-guard.ts`, and add it to the table in `tests/access.test.ts`, which fails without it. Put helpers that
-  aren't actions in another file, as in `lib/orders.ts` and `lib/users.ts`.
+  aren't actions in another file, as in `lib/cart.ts`, `lib/orders.ts` and `lib/users.ts`.
 - **Never pass Prisma an id that may be `undefined`.** It leaves the condition out, and matches every row. Use
   `requireUserId()`.
 - **Don't import `auth.ts` in the middleware.** It uses Prisma and bcrypt, which the edge can't run. Shared parts go in

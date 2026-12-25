@@ -8,7 +8,8 @@ jest.mock('@/db/prisma', () => ({
       update: jest.fn(),
       delete: jest.fn(),
     },
-    product: { count: jest.fn() },
+    product: { count: jest.fn(), findMany: jest.fn() },
+    cart: { update: jest.fn() },
     user: { count: jest.fn(), findUnique: jest.fn() },
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
@@ -66,12 +67,13 @@ import {
   getOrderSummary,
   updateOrderToPaidCOD,
 } from '@/lib/actions/order.actions';
+import { calcPrice } from '@/lib/cart';
 import { paypal } from '@/lib/paypal';
 import { updateOrderToPaid } from '@/lib/orders';
 import { getUserById } from '@/lib/users';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { revalidatePath } from 'next/cache';
-import { address, cartItem } from './fixtures';
+import { address, cartItem, productRecord } from './fixtures';
 
 const cart = {
   id: 'cart-1',
@@ -121,6 +123,7 @@ describe('createOrder', () => {
     (auth as jest.Mock).mockResolvedValue({ user: { id: 'user-1' } });
     (getMyCart as jest.Mock).mockResolvedValue(cart);
     (getUserById as jest.Mock).mockResolvedValue(buyer);
+    (prisma.product.findMany as jest.Mock).mockResolvedValue([productRecord()]);
   });
 
   it('requires a session and a user id', async () => {
@@ -204,6 +207,57 @@ describe('createOrder', () => {
         itemsPrice: 0,
       },
     });
+  });
+
+  it('takes names and pictures from the products, not the cart', async () => {
+    const tx = {
+      order: { create: jest.fn().mockResolvedValue({ id: 'order-1' }) },
+      orderItem: { create: jest.fn() },
+      cart: { update: jest.fn() },
+    };
+    (prisma.$transaction as jest.Mock).mockImplementation((fn) => fn(tx));
+    (getMyCart as jest.Mock).mockResolvedValue({
+      ...cart,
+      items: [cartItem({ name: 'Free', slug: 'x', image: '/x.jpg' })],
+    });
+
+    await expect(createOrder()).resolves.toMatchObject({ success: true });
+    expect(tx.orderItem.create).toHaveBeenCalledWith({
+      data: { ...cartItem(), orderId: 'order-1' },
+    });
+  });
+
+  // Each saved cart and product differ, so the shopper must see the new cart
+  // before an order is made
+  it.each([
+    ['a price', cartItem({ price: '0.01' }), {}, [cartItem()]],
+    ['a quantity above the stock', cartItem({ qty: 9 }), {}, [cartItem({ qty: 5 })]],
+    ['nothing in stock', cartItem(), { stock: 0 }, []],
+    ['stock below zero', cartItem(), { stock: -1 }, []],
+    ['a negative quantity', cartItem({ qty: -1 }), {}, []],
+    ['a part of a product', cartItem({ qty: 0.5 }), {}, []],
+    ['a deleted product', cartItem({ productId: 'gone' }), {}, []],
+  ])('updates the cart and makes no order for %s', async (_what, saved, product, items) => {
+    const prices = calcPrice([saved]);
+    (getMyCart as jest.Mock).mockResolvedValue({ ...cart, items: [saved], ...prices });
+    (prisma.product.findMany as jest.Mock).mockResolvedValue([productRecord(product)]);
+
+    await expect(createOrder()).resolves.toEqual({
+      success: false,
+      message: expect.stringContaining('your cart was updated'),
+      redirectTo: '/cart',
+    });
+    expect(prisma.cart.update).toHaveBeenCalledWith({
+      where: { id: 'cart-1' },
+      data: { items, ...calcPrice(items) },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('makes no order when the total shown is not the total of the lines', async () => {
+    (getMyCart as jest.Mock).mockResolvedValue({ ...cart, totalPrice: '1.00' });
+    await expect(createOrder()).resolves.toMatchObject({ redirectTo: '/cart' });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('reports when the transaction does not return an order and rethrows redirects', async () => {

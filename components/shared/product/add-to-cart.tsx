@@ -2,13 +2,19 @@
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { Plus, Minus, Loader } from 'lucide-react';
-import { Cart, CartItem } from '@/types';
+import { Cart } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { ToastAction } from '@/components/ui/toast';
 import { addItemToCart, removeItemFromCart } from '@/lib/actions/cart.actions';
 import { useTransition } from 'react';
 
-const AddToCart = ({ cart, item }: { cart?: Cart; item: CartItem }) => {
+const AddToCart = ({
+  cart,
+  productId,
+}: {
+  cart?: Cart;
+  productId: string;
+}) => {
   const router = useRouter();
   const { toast } = useToast();
 
@@ -16,7 +22,7 @@ const AddToCart = ({ cart, item }: { cart?: Cart; item: CartItem }) => {
 
   const handleAddToCart = async () => {
     startTransition(async () => {
-      const res = await addItemToCart(item);
+      const res = await addItemToCart(productId);
 
       if (!res.success) {
         toast({
@@ -45,7 +51,7 @@ const AddToCart = ({ cart, item }: { cart?: Cart; item: CartItem }) => {
   // Handle remove from cart
   const handleRemoveFromCart = async () => {
     startTransition(async () => {
-      const res = await removeItemFromCart(item.productId);
+      const res = await removeItemFromCart(productId);
 
       toast({
         variant: res.success ? 'default' : 'destructive',
@@ -57,8 +63,7 @@ const AddToCart = ({ cart, item }: { cart?: Cart; item: CartItem }) => {
   };
 
   // Check if item is in cart
-  const existItem =
-    cart && cart.items.find((x) => x.productId === item.productId);
+  const existItem = cart && cart.items.find((x) => x.productId === productId);
 
   return existItem ? (
     <div>
