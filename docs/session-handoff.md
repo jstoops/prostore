@@ -1,29 +1,54 @@
 # Session handoff
 
-Practical notes for picking up the work in [maintenance-plan.md](maintenance-plan.md) in a new session. Read
-the plan first. Releasing, tasks and common problems are in [runbook.md](runbook.md).
+Where the work on Prostore stopped, what to do next, and the practical notes for working on the code. **Everything down to
+[Workflow](#workflow) is rewritten at the end of every session.** The details of each task, and the later ones, are in
+[maintenance-plan.md](maintenance-plan.md). Releasing, tasks and common problems are in [runbook.md](runbook.md).
 
-**What to do next, and the open questions,** are in [next-session.md](next-session.md).
+**The repository is public.** Never describe a weakness here that isn't fixed. Those are in the maintainer's private
+`security-advisory` repository, in `prostore/findings.md`.
 
-## Where things stand (2026-12-24)
+## Start a session
 
-The code was reviewed and these documents written (#3). The build is fixed, CI and CodeQL run (#4),
-the packages are up to date within their major versions, and Zod is on 4. `npm audit` is clean.
+Give the new session access to both repositories, `prostore` and `security-advisory`, and paste:
 
-**Start here:** the security fixes ([task 4](maintenance-plan.md#4-security-review-and-fixes)), before the functionality ones.
-Who may do what, prices and quantities, and payments are done; accounts and sessions come next.
+> Read `docs/session-handoff.md` and `docs/maintenance-plan.md` in `prostore`, and `README.md` and `prostore/findings.md` in the
+> private `security-advisory` repository. Tell me which decisions block the first step, then start on it. Make one pull request
+> for each area, and never describe an unfixed weakness in the public repository.
 
-**The maintainer's original [implementation-plan.md](implementation-plan.md) is in** (#9), as rough notes. Parts are out of date, so don't follow
-it as instructions. Tidying it, and moving its reasons to the specification and the architecture, is
-[task 10](maintenance-plan.md#10-clean-up-the-implementation-plan).
+## Where it stopped (2026-12-25)
 
-**The security findings aren't in this repository.** They're in the maintainer's private security repository.
+- **Merged:** the review and these documents (#3), the build fix, CI and CodeQL (#4), package updates (#5), Zod 4 (#6), checks of
+  the caller in every server action (#7), and prices and quantities (#11).
+- **Written, waiting for its pull request:** payments, the third area of the security fixes.
+- **Checks:** lint, types, 229 unit tests and the build pass, and `npm audit` is clean.
+- **Nothing deploys from Git:** `vercel.json` turns it off, so the QA site has none of this yet. The [UAT script](uat-script.md)
+  has never been done.
+- **The original [implementation-plan.md](implementation-plan.md) is in** (#9), as rough notes. Parts are out of date, so don't
+  follow it as instructions until [task 10](maintenance-plan.md#10-clean-up-the-implementation-plan) is done.
+
+## What to do next
+
+In this order, one pull request each:
+
+1. **Accounts and sessions,** the next area of the [security fixes](maintenance-plan.md#4-security-review-and-fixes). Limits on
+   guessing passwords need [decision 11](maintenance-plan.md#decisions-for-the-maintainer); the rest doesn't.
+2. **The rest of the table** in the same task: data sent to the browser, uploads, browser protections and input.
+3. **[Tests with a real PostgreSQL](maintenance-plan.md#5-test-against-a-real-postgresql).**
+
+What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
 
 **Only the maintainer can do these:**
 
-- Require the CI jobs on `main` ([task 2](maintenance-plan.md#2-add-ci)).
-- Go through [the settings](security-review.md#4-settings-outside-the-code).
-- Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer), first 1.
+- The "Do now" list at the top of the private findings.
+- [A ruleset on `main`](maintenance-plan.md#2-add-ci) that requires the CI jobs. Until then, a failing check doesn't stop a merge.
+- The [settings checklist](security-review.md#4-settings-outside-the-code).
+- Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer): 11 first, then 1 to 3.
+
+## Before ending a session
+
+- Update the state of each task in the [maintenance plan](maintenance-plan.md#next-steps), and put new tasks and questions there.
+- Update the [release notes](release-notes.md) for what was merged, and each finding in the private repository.
+- Rewrite the top of this page: where it stopped, and what to do next.
 
 ## Workflow
 

@@ -3,7 +3,7 @@
 How Prostore is being tested, secured and fixed, and what to do next. What has been
 done is in the [release notes](release-notes.md), and how to release and run the
 shop in the [runbook](runbook.md). For the practical details needed to pick the
-work up in a new session, see [session-handoff.md](session-handoff.md).
+work up in a new session, and what to do next, see [session-handoff.md](session-handoff.md).
 
 **The repository is public.** A security weakness that isn't fixed yet is never
 described here, in a commit or in a pull request. See
@@ -57,7 +57,8 @@ Principles behind the fixes:
 
 ## Next steps
 
-In priority order.
+In priority order, except that turning deployments back on (task 1) waits for the security fixes (task 4), and the UAT script
+(task 8) follows it on the QA site.
 
 | # | Task | State |
 |---|---|---|
@@ -66,7 +67,7 @@ In priority order.
 | 3 | [First package run](#3-first-package-run) | done |
 | 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; first three areas done, the rest to do |
 | 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | to do |
-| 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | to do |
+| 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | five fixed with task 4; orders and stock next |
 | 7 | [Test the important functionality](#7-test-the-important-functionality) | to do, with tasks 4 to 6 |
 | 8 | [Do the UAT script once](#8-do-the-uat-script-once) | to do on the QA site; required before production |
 | 9 | [Clean up](#9-clean-up) | to do |
@@ -366,3 +367,4 @@ When one is decided, move the answer to the document it belongs to.
 | 8 | Accessibility standard, and how old a browser must work? | WCAG 2.2 AA | NFR-32, NFR-33 |
 | 9 | How long are accounts and orders kept, and how does a shopper get or delete theirs? | | a release |
 | 10 | The home page promises a 30-day money back guarantee and 24/7 support, which nothing in the shop handles. Keep them? | | a release |
+| 11 | Limits on guessing passwords need somewhere to count: a shared store such as Upstash, or Vercel's firewall? | Vercel's firewall, if the plan has it | task 4, accounts and sessions |
