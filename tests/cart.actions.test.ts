@@ -25,7 +25,8 @@ import { auth } from '@/auth';
 import { prisma } from '@/db/prisma';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import calcPrice, {
+import { calcPrice } from '@/lib/cart';
+import {
   addItemToCart,
   getMyCart,
   removeItemFromCart,
@@ -134,23 +135,57 @@ describe('addItemToCart', () => {
 
   it('reports a missing cart session', async () => {
     mockSessionCookie('');
-    await expect(addItemToCart(cartItem())).resolves.toEqual({
+    await expect(addItemToCart('prod-1')).resolves.toEqual({
       success: false,
       message: 'Cart session not found',
     });
   });
 
-  it('reports an invalid item', async () => {
-    const result = await addItemToCart(cartItem({ qty: -1 }));
-    expect(result.success).toBe(false);
-    expect(result.message).toMatch(/Quantity/);
+  it('takes only a product id, whatever else the browser sends', async () => {
+    for (const sent of [cartItem({ price: '0.01', qty: 50 }), { not: 'x' }, '', undefined]) {
+      const result = await addItemToCart(sent as unknown as string);
+      expect(result.success).toBe(false);
+    }
+    expect(prisma.product.findFirst).not.toHaveBeenCalled();
+    expect(prisma.cart.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a product that is out of stock as the first in a cart', async () => {
+    (prisma.cart.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.product.findFirst as jest.Mock).mockResolvedValue(productRecord({ stock: 0 }));
+
+    await expect(addItemToCart('prod-1')).resolves.toEqual({
+      success: false,
+      message: 'Not enough stock',
+    });
+    expect(prisma.cart.create).not.toHaveBeenCalled();
+  });
+
+  it('brings a line up to date with the product when adding another', async () => {
+    (prisma.cart.findFirst as jest.Mock).mockResolvedValue({
+      id: 'cart-1',
+      items: [cartItem({ price: '0.01', name: 'Old name' }), cartItem({ productId: 'prod-2' })],
+      itemsPrice: '60.00',
+      shippingPrice: '10.00',
+      taxPrice: '9.00',
+      totalPrice: '79.00',
+    });
+    (prisma.product.findFirst as jest.Mock).mockResolvedValue(productRecord());
+
+    await addItemToCart('prod-1');
+
+    const items = [cartItem({ qty: 2 }), cartItem({ productId: 'prod-2' })];
+    expect(prisma.cart.update).toHaveBeenCalledWith({
+      where: { id: 'cart-1' },
+      data: { items, ...calcPrice(items) },
+    });
   });
 
   it('reports a missing product', async () => {
     (prisma.cart.findFirst as jest.Mock).mockResolvedValue(null);
     (prisma.product.findFirst as jest.Mock).mockResolvedValue(null);
 
-    await expect(addItemToCart(cartItem())).resolves.toEqual({
+    await expect(addItemToCart('prod-1')).resolves.toEqual({
       success: false,
       message: 'Product not found',
     });
@@ -160,7 +195,7 @@ describe('addItemToCart', () => {
     (prisma.cart.findFirst as jest.Mock).mockResolvedValue(null);
     (prisma.product.findFirst as jest.Mock).mockResolvedValue(productRecord());
 
-    await expect(addItemToCart(cartItem())).resolves.toEqual({
+    await expect(addItemToCart('prod-1')).resolves.toEqual({
       success: true,
       message: 'Polo Shirt added to cart',
     });
@@ -172,7 +207,7 @@ describe('addItemToCart', () => {
         ...calcPrice([cartItem()]),
       }),
     });
-    expect(revalidatePath).toHaveBeenCalledWith('/product/$(product.slug)');
+    expect(revalidatePath).toHaveBeenCalledWith('/product/polo-shirt');
   });
 
   it('creates a cart attached to the signed-in user', async () => {
@@ -180,7 +215,7 @@ describe('addItemToCart', () => {
     (prisma.cart.findFirst as jest.Mock).mockResolvedValue(null);
     (prisma.product.findFirst as jest.Mock).mockResolvedValue(productRecord());
 
-    await addItemToCart(cartItem());
+    await addItemToCart('prod-1');
 
     expect(prisma.cart.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ userId: 'user-1', sessionCartId: 'session-1' }),
@@ -199,7 +234,7 @@ describe('addItemToCart', () => {
     (prisma.cart.findFirst as jest.Mock).mockResolvedValue(existing);
     (prisma.product.findFirst as jest.Mock).mockResolvedValue(productRecord({ stock: 2 }));
 
-    await expect(addItemToCart(cartItem())).resolves.toEqual({
+    await expect(addItemToCart('prod-1')).resolves.toEqual({
       success: true,
       message: 'Polo Shirt updated in cart',
     });
@@ -225,7 +260,7 @@ describe('addItemToCart', () => {
     });
     (prisma.product.findFirst as jest.Mock).mockResolvedValue(productRecord({ stock: 1 }));
 
-    await expect(addItemToCart(cartItem())).resolves.toEqual({
+    await expect(addItemToCart('prod-1')).resolves.toEqual({
       success: false,
       message: 'Not enough stock',
     });
@@ -247,7 +282,7 @@ describe('addItemToCart', () => {
     );
 
     await expect(
-      addItemToCart(cartItem({ productId: 'prod-2', name: 'Hat' }))
+      addItemToCart('prod-2')
     ).resolves.toEqual({ success: false, message: 'Not enough stock' });
 
     (prisma.product.findFirst as jest.Mock).mockResolvedValue(
@@ -259,7 +294,7 @@ describe('addItemToCart', () => {
     });
 
     await expect(
-      addItemToCart(cartItem({ productId: 'prod-2', name: 'Hat' }))
+      addItemToCart('prod-2')
     ).resolves.toEqual({ success: true, message: 'Hat added to cart' });
 
     const items = [cartItem(), cartItem({ productId: 'prod-2', name: 'Hat' })];
@@ -333,7 +368,7 @@ describe('removeItemFromCart', () => {
         ...calcPrice([cartItem({ qty: 1 })]),
       }),
     });
-    expect(revalidatePath).toHaveBeenCalledWith('/product/$(product.slug)');
+    expect(revalidatePath).toHaveBeenCalledWith('/product/polo-shirt');
   });
 
   it('removes the line when only one remains', async () => {

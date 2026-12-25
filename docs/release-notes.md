@@ -21,6 +21,8 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 
 ### Security
 
+- **Prices, names and quantities in a cart and an order come from the database.** They are checked again when the order is
+  placed. If a price or the stock has changed, the shopper is shown the updated cart first.
 - **Every server action checks who is calling it.** Admin actions and uploads need an admin, whose role is read from
   the database each time, and an order is only for its shopper and admins. Password hashes stay on the server.
   ([#7](https://github.com/jstoops/prostore/pull/7))
@@ -42,6 +44,7 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 
 ### Fixed
 
+- **A failed Place Order says why,** in place of doing nothing.
 - **The shop didn't build or connect to its database** after the package updates in
   [#2](https://github.com/jstoops/prostore/pull/2). ([#4](https://github.com/jstoops/prostore/pull/4))
 - **The build no longer needs the database.** ([#4](https://github.com/jstoops/prostore/pull/4))

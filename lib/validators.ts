@@ -51,11 +51,13 @@ export const signUpFormSchema = z
   });
 
 // Cart Schemas
+export const productIdSchema = z.string().min(1, 'Product is required');
+
 export const cartItemSchema = z.object({
-  productId: z.string().min(1, 'Product is required'),
+  productId: productIdSchema,
   name: z.string().min(1, 'Name is required'),
   slug: z.string().min(1, 'Slug is required'),
-  qty: z.number().int().nonnegative('Quantity must be a positive number'),
+  qty: z.number().int().positive('Quantity must be a positive number'),
   image: z.string().min(1, 'Image is required'),
   price: currency,
 });
@@ -111,7 +113,7 @@ export const insertOrderItemSchema = z.object({
   image: z.string(),
   name: z.string(),
   price: currency,
-  qty: z.number(),
+  qty: z.number().int().positive(),
 });
 
 // Schema for the PayPal paymentResult

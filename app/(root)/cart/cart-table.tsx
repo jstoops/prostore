@@ -94,7 +94,9 @@ const CartTable = ({ cart }: { cart?: Cart }) => {
                         type='button'
                         onClick={() =>
                           startTransition(async () => {
-                            const res = await addItemToCart(item);
+                            const res = await addItemToCart(
+                              item.productId
+                            );
 
                             if (!res.success) {
                               toast({

@@ -100,13 +100,13 @@ The shop doesn't do these today:
 
 | ID | Requirement | For | Tested by | Gap |
 |---|---|---|---|---|
-| FR-20 | Anyone, signed in or not, can add products to a cart, up to the number in stock, and remove them | BR-03 | [cart]: “creates a cart for a guest”<br>[cart]: “refuses to increment past available stock”<br>[cart]: “decrements quantity when more than one is in the cart”<br>UAT 9, 10 | |
+| FR-20 | Anyone, signed in or not, can add products to a cart, up to the number in stock, and remove them | BR-03 | [cart]: “creates a cart for a guest”<br>[cart]: “refuses to increment past available stock”<br>[cart]: “refuses a product that is out of stock as the first in a cart”<br>[cart]: “decrements quantity when more than one is in the cart”<br>UAT 9, 10 | |
 | FR-21 | A guest's cart becomes theirs when they sign in | BR-03 | [sign-in]: “names a NO_NAME user from their email and merges the session cart”<br>UAT 11 | F-19 |
 | FR-22 | Checkout takes a shipping address and a payment method, and remembers both | BR-03 | [users]: “updates the shipping address for the current user”<br>[users]: “updates the payment method and rejects unknown methods”<br>UAT 12 | F-10, F-24 |
-| FR-23 | The shopper sees the items, shipping, tax and total before placing the order | BR-03 | UAT 12 | F-13 |
+| FR-23 | The shopper sees the items, shipping, tax and total before placing the order. If a price or the stock has changed since, the cart is updated and shown again, and no order is made | BR-03 | [orders]: “updates the cart and makes no order for a price”<br>UAT 12 | F-13 |
 | FR-24 | Shipping costs $10, or nothing when the items come to more than $100. Tax is 15% of the items | BR-03 | [cart]: “charges shipping below or at $100 and tax of 15%”<br>[cart]: “drops shipping once the items total is over $100” | |
-| FR-25 | Placing an order records its items and address, and empties the cart, all or nothing. It makes one order, and a failure is shown | BR-03 | [orders]: “creates the order, copies cart lines, and clears the cart”<br>[orders]: “sends shoppers back when checkout data is incomplete”<br>UAT 13 | F-02, F-03 |
-| FR-26 | Placing an order takes its items out of stock. An order for more than is in stock is refused | BR-05 | None | F-01 |
+| FR-25 | Placing an order records its items and address, and empties the cart, all or nothing. It makes one order, and a failure is shown | BR-03 | [orders]: “creates the order, copies cart lines, and clears the cart”<br>[orders]: “sends shoppers back when checkout data is incomplete”<br>UAT 13 | F-02 |
+| FR-26 | Placing an order takes its items out of stock. An order for more than is in stock is refused | BR-05 | [orders]: “updates the cart and makes no order for a quantity above the stock” (only the refusal) | F-01 |
 
 ### Payment
 
@@ -174,7 +174,7 @@ table in [`access.test.ts`](../tests/access.test.ts), and UAT 25 to 28.
 
 | ID | Requirement | For | Tested by | Gap |
 |---|---|---|---|---|
-| NFR-30 | When something fails, the page says what went wrong in plain words | BR-09 | [utils]: “joins Zod field messages”<br>[utils]: “describes a Prisma unique constraint” | F-03, F-16, F-23 |
+| NFR-30 | When something fails, the page says what went wrong in plain words | BR-09 | [utils]: “joins Zod field messages”<br>[utils]: “describes a Prisma unique constraint” | F-16, F-23 |
 | NFR-31 | Dates and prices look the same on every page | BR-09 | [utils]: “formats date, time, and date-time in en-US”<br>[utils]: “formats numbers and numeric strings as USD” | |
 | NFR-32 | The shop works in Chrome, Edge, Firefox and Safari, on a computer and a phone | BR-09 | UAT 29 to 31 | |
 | NFR-33 | People who use a screen reader or only a keyboard can use the shop | BR-09 | **Not tested** | Icon-only buttons have no name |
@@ -214,8 +214,8 @@ table in [`access.test.ts`](../tests/access.test.ts), and UAT 25 to 28.
 
 ## Gaps
 
-Requirements with **no test at all**: FR-03, FR-06, FR-26, FR-55, NFR-21, NFR-23, NFR-25, NFR-33 and
-NFR-41. FR-23 and NFR-32 are only in the UAT script.
+Requirements with **no test at all**: FR-03, FR-06, FR-55, NFR-21, NFR-23, NFR-25, NFR-33 and
+NFR-41. NFR-32 is only in the UAT script.
 
 What the shop does wrong is in the Gap columns above, and the order to fix it in the
 [maintenance plan](maintenance-plan.md#next-steps). Update this page as each one closes.

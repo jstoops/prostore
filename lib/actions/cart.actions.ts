@@ -2,33 +2,16 @@
 
 import { cookies } from 'next/headers';
 import { CartItem } from '@/types';
-import { convertToPlainObject, formatError, round2 } from '../utils';
+import { convertToPlainObject, formatError } from '../utils';
+import { calcPrice, toCartItem } from '../cart';
 import { auth } from '@/auth';
 import { prisma } from '@/db/prisma';
-import { cartItemSchema, insertCartSchema } from '../validators';
+import { insertCartSchema, productIdSchema } from '../validators';
 import { revalidatePath } from 'next/cache';
 import { Prisma } from '@prisma/client';
 
-// Calculate cart prices
-const calcPrice = (items: CartItem[]) => {
-  const itemsPrice = round2(
-      items.reduce((acc, item) => acc + Number(item.price) * item.qty, 0)
-    ),
-    shippingPrice = round2(itemsPrice > 100 ? 0 : 10),
-    taxPrice = round2(0.15 * itemsPrice),
-    totalPrice = round2(itemsPrice + taxPrice + shippingPrice);
-
-  return {
-    itemsPrice: itemsPrice.toFixed(2),
-    shippingPrice: shippingPrice.toFixed(2),
-    taxPrice: taxPrice.toFixed(2),
-    totalPrice: totalPrice.toFixed(2),
-  };
-};
-
-export default calcPrice;
-
-export async function addItemToCart(data: CartItem) {
+// Add one of a product to the cart. Everything but its id comes from the database
+export async function addItemToCart(productId: string) {
   try {
     // Check for cart cookie
     const sessionCartId = (await cookies()).get('sessionCartId')?.value;
@@ -41,15 +24,20 @@ export async function addItemToCart(data: CartItem) {
     // Get cart
     const cart = await getMyCart();
 
-    // Parse and validate
-    const item = cartItemSchema.parse(data);
-
     // Find product in database
     const product = await prisma.product.findFirst({
-      where: { id: item.productId },
+      where: { id: productIdSchema.parse(productId) },
     });
 
     if (!product) throw new Error('Product not found');
+
+    // Check if item is already in cart
+    const items = (cart?.items ?? []) as CartItem[];
+    const existItem = items.find((x) => x.productId === product.id);
+    const item = toCartItem(product, (existItem?.qty ?? 0) + 1);
+
+    // Check stock
+    if (product.stock < item.qty) throw new Error('Not enough stock');
 
     if (!cart) {
       // Create new cart object
@@ -64,57 +52,29 @@ export async function addItemToCart(data: CartItem) {
       await prisma.cart.create({
         data: newCart,
       });
-
-      // Revalidate product page
-      revalidatePath(`/product/$(product.slug)`);
-
-      return {
-        success: true,
-        message: `${product.name} added to cart`,
-      };
     } else {
-      // Check if item is already in cart
-      const existItem = (cart.items as CartItem[]).find(
-        (x) => x.productId === item.productId
-      );
-
-      if (existItem) {
-        // Check stock
-        if (product.stock < existItem.qty + 1)
-          throw new Error('Not enough stock');
-
-        // Increase quantity
-        (cart.items as CartItem[]).find(
-          (x) => x.productId === item.productId
-        )!.qty = existItem.qty + 1;
-      } else {
-        // If item does not exist in cart
-        // Check stock
-        if (product.stock < 1) throw new Error('Not enough stock');
-
-        // Add item to the cart.items
-        cart.items.push(item);
-      }
+      // Replace the item, or add it
+      const newItems = existItem
+        ? items.map((x) => (x === existItem ? item : x))
+        : [...items, item];
 
       // Save to database
       await prisma.cart.update({
         where: { id: cart.id },
         data: {
-          items: cart.items as Prisma.CartUpdateitemsInput[],
-          ...calcPrice(cart.items as CartItem[]),
+          items: newItems as Prisma.CartUpdateitemsInput[],
+          ...calcPrice(newItems),
         },
       });
-
-      // Revalidate product page
-      revalidatePath(`/product/$(product.slug)`);
-
-      return {
-        success: true,
-        message: `${product.name} ${
-          existItem ? 'updated in' : 'added to'
-        } cart`,
-      };
     }
+
+    // Revalidate product page
+    revalidatePath(`/product/${product.slug}`);
+
+    return {
+      success: true,
+      message: `${product.name} ${existItem ? 'updated in' : 'added to'} cart`,
+    };
   } catch (error) {
     return {
       success: false,
@@ -158,7 +118,7 @@ export async function removeItemFromCart(productId: string) {
 
     // Get product
     const product = await prisma.product.findFirst({
-      where: { id: productId },
+      where: { id: productIdSchema.parse(productId) },
     });
     if (!product) throw new Error('Product not found');
 
@@ -194,7 +154,7 @@ export async function removeItemFromCart(productId: string) {
     });
 
     // Revalidate product page
-    revalidatePath(`/product/$(product.slug)`);
+    revalidatePath(`/product/${product.slug}`);
 
     return {
       success: true,

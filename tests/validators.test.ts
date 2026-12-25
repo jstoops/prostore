@@ -123,9 +123,10 @@ describe('cart schemas', () => {
     ).toBeNull();
   });
 
-  it('rejects a negative quantity and a missing session cart id', () => {
+  it('rejects a quantity that is not whole and above zero, and a missing session cart id', () => {
     expect(cartItemSchema.safeParse(cartItem({ qty: -1 })).success).toBe(false);
-    expect(cartItemSchema.safeParse(cartItem({ qty: 0 })).success).toBe(true);
+    expect(cartItemSchema.safeParse(cartItem({ qty: 1.5 })).success).toBe(false);
+    expect(cartItemSchema.safeParse(cartItem({ qty: 0 })).success).toBe(false);
     expect(
       insertCartSchema.safeParse({
         items: [cartItem()],

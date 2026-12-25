@@ -15,8 +15,8 @@ Checked 2026-12-24, with the build fix and CI in place.
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm run test:coverage`) | 195 pass, 3 skipped (they need PayPal sandbox keys) |
-| Coverage of the files it measures | 99.0% lines and statements, 97.8% branches, 97.3% functions. Minimums: 98 / 98 / 90 / 95 |
+| Unit tests (`npm run test:coverage`) | 206 pass, 3 skipped (they need PayPal sandbox keys) |
+| Coverage of the files it measures | 99.0% lines and statements, 97.9% branches, 97.3% functions. Minimums: 98 / 98 / 90 / 95 |
 | Lint (`npm run lint`) | clean |
 | Types (`npm run typecheck`) | clean |
 | Build (`npm run build`) | works, without a database |
@@ -35,8 +35,7 @@ The same loop for every area:
 
 1. **Read the code first, then write tests for what it *should* do**, not for what it
    does now. Some tests lock in today's bugs: `stripe-webhook.test.ts` expects a payment
-   recorded as whole dollars (`'26'`), and `cart.actions.test.ts` expects the path
-   `/product/$(product.slug)`. Correct those with the fix.
+   recorded as whole dollars (`'26'`). Correct those with the fix.
 2. **Prove each test catches its bug.** Run it against the old code and see it fail, then
    apply the fix.
 3. **Fix the smallest thing that makes the test pass.** List anything else found as a
@@ -65,7 +64,7 @@ In priority order.
 | 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | builds; turning deployments on is left |
 | 2 | [Add CI](#2-add-ci) | done, but for the ruleset on `main` |
 | 3 | [First package run](#3-first-package-run) | done |
-| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; first area done, the rest to do |
+| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; first two areas done, the rest to do |
 | 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | to do |
 | 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | to do |
 | 7 | [Test the important functionality](#7-test-the-important-functionality) | to do, with tasks 4 to 6 |
@@ -135,7 +134,7 @@ tests pass, and fail without the change:
 | Area | What the tests must show |
 |---|---|
 | Who may do what (**done**, in `access.test.ts` and `auth-guard.test.ts`) | For **every** exported server action and route: a guest, a shopper, another shopper and an admin each get exactly what the [specification](specification.md#security) says. Make the list from the code, so a new action without a test fails |
-| Prices and quantities | An order's names, prices and totals come from the database whatever the browser sends. Quantities are whole, above zero and within stock |
+| Prices and quantities (**done**, in `cart.actions.test.ts` and `order.actions.test.ts`) | An order's names, prices and totals come from the database whatever the browser sends. Quantities are whole, above zero and within stock |
 | Payments | An order is marked paid only for a completed payment, for that order, of the right amount and currency, once |
 | Accounts and sessions | Rules for passwords, limits on guessing them, and what ends a session: signing out, a changed role, a deleted account |
 | Data sent to the browser | Each action and page returns only the fields it needs, and unexpected errors only a general message |
@@ -167,9 +166,9 @@ PostgreSQL. "Read" means it was found in the code and still needs reproducing.
 
 | ID | Problem | How it was found | Fix |
 |---|---|---|---|
-| F-01 | Stock isn't checked or taken when an order is placed, only when it's paid. A product with none left could be ordered, and stock went to -1 | Seen | Take the stock in the order's transaction, with an update that only matches when there is enough. Then unpaid orders must be cancellable and expire (see [decision 1](#decisions-for-the-maintainer)) |
+| F-01 | Stock is checked when an order is placed, but only taken when it's paid. Two shoppers can still order the last one, and stock goes to -1 | Seen | Take the stock in the order's transaction, with an update that only matches when there is enough. Then unpaid orders must be cancellable and expire (see [decision 1](#decisions-for-the-maintainer)) |
 | F-02 | Sending Place Order twice makes two orders from one cart. The button never shows that it's busy, because `useFormStatus` doesn't work with `onSubmit` | Seen | Claim the cart in the transaction, and disable the button |
-| F-03 | If placing the order fails, the shopper sees nothing: the message only goes to the browser's console | Read | Show it as a toast |
+| F-03 | **Fixed** with prices and quantities. If placing the order failed, the shopper saw nothing | Read | It's shown as a toast |
 | F-04 | Deleting a product removes its lines from past orders, and deleting an account removes its orders | Seen | Keep the orders: `onDelete: SetNull` or `Restrict`, with a migration |
 | F-05 | When Stripe sends an event again, the webhook answers 500, so Stripe keeps retrying. So does a charge that has no order, and a bad signature (which should be 400) | Seen | Answer 200 for an order that this payment already paid |
 | F-06 | The webhook records the amount paid in whole dollars: $12.34 as `12` | Seen | `toFixed(2)`, and correct the test |
@@ -191,6 +190,7 @@ PostgreSQL. "Read" means it was found in the code and still needs reproducing.
 | F-18 | The deal countdown ended on 2025-02-28, so the home page always says "Deal Has Ended". Its timer also isn't stopped when leaving the page | Read | Make the date a setting, hide the section without one, and return the clean-up from the effect |
 | F-19 | Signing in with something in the guest cart deletes the account's saved cart | Read | Decide whether to merge them ([decision 2](#decisions-for-the-maintainer)) |
 | F-26 | Continue on the payment method page sometimes saves the choice but stays on the page: 11 times in 50 | Seen | Find out why `router.push` in the transition is lost, then check the other forms that do the same |
+| F-29 | Plus and minus on the cart page sometimes save the change, but the page keeps its spinner and the old number until it's reloaded: 87 times in 265, in a production build | Seen | Probably the same cause as F-26, so look at them together |
 | F-27 | No payment method is shown as chosen when the page opens, though one is | Seen | Give `RadioGroup` the field's `value` |
 | F-28 | The sample products' banners don't load on the home page | Seen | Use `/images/banner-1.jpg` and `/images/banner-2.jpg` in `db/sample-data.ts` |
 
@@ -203,7 +203,7 @@ PostgreSQL. "Read" means it was found in the code and still needs reproducing.
 | F-22 | A product can be saved with a negative stock | Seen | `int().nonnegative()` |
 | F-23 | Editing a user says it worked, and leaves the page, when it failed | Read | Stop after the error |
 | F-24 | `PAYMENT_METHODS`, `DEFAULT_PAYMENT_METHOD` and `USER_ROLES` don't reach the forms, which run in the browser, so changing them makes the forms and the server disagree | Read | Pass them from the page |
-| F-25 | The product page's cache is cleared for `/product/$(product.slug)`, a path that doesn't exist | Read | Use `${product.slug}`, and correct the test |
+| F-25 | **Fixed** with prices and quantities. The product page's cache was cleared for a path that doesn't exist | Read | The real path is used |
 
 ### 7. Test the important functionality
 
@@ -234,7 +234,7 @@ QA site (see the [runbook](runbook.md#environments)) before going to production,
 
 ### 9. Clean up
 
-- Remove `console.log` from `product-form.tsx` and `place-order-form.tsx`.
+- Remove `console.log` from `product-form.tsx`.
 - Add `.env.example`, with an exception in `.gitignore`, which ignores `.env*`. The settings
   are in the [runbook](runbook.md#settings).
 - The `email` script only works in PowerShell. The seed has no script: add `db:seed`.

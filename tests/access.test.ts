@@ -65,7 +65,7 @@ import * as orders from '@/lib/actions/order.actions';
 import * as products from '@/lib/actions/product.actions';
 import * as reviews from '@/lib/actions/review.actions';
 import * as users from '@/lib/actions/user.actions';
-import { address, cartItem, validProductInput } from './fixtures';
+import { address, validProductInput } from './fixtures';
 
 const root = join(__dirname, '..');
 
@@ -112,7 +112,7 @@ const everyone: Record<string, Action> = {
   signUpUser: () => users.signUpUser(null, new FormData()),
   signOutUser: () => users.signOutUser(),
   getMyCart: () => cart.getMyCart(),
-  addItemToCart: () => cart.addItemToCart(cartItem()),
+  addItemToCart: () => cart.addItemToCart('p'),
   removeItemFromCart: () => cart.removeItemFromCart('p'),
   getLatestProducts: () => products.getLatestProducts(),
   getProductBySlug: () => products.getProductBySlug('s'),
@@ -170,8 +170,7 @@ describe('the list', () => {
 
     const exported = [cart, orders, products, reviews, users]
       .flatMap((file) => Object.keys(file))
-      // Not async, so Next.js doesn't let the browser call it
-      .filter((name) => name !== 'default' && name !== '__esModule');
+      .filter((name) => name !== '__esModule');
     const listed = [admin, ownOrder, signedIn, everyone].flatMap(Object.keys);
     expect(listed.sort()).toEqual(exported.sort());
   });

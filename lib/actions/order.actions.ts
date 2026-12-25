@@ -4,6 +4,7 @@ import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { convertToPlainObject, formatError } from '../utils';
 import { auth } from '@/auth';
 import { getMyCart } from './cart.actions';
+import { calcPrice, refreshCartItems } from '../cart';
 import { getUserById } from '../users';
 import { updateOrderToPaid } from '../orders';
 import { assertAdmin, ownOrders, requireUserId } from '../auth-guard';
@@ -51,15 +52,32 @@ export async function createOrder() {
       };
     }
 
+    // Use the products' prices and stock as they are now, not as they were
+    // when the cart was saved
+    const { items, changed } = await refreshCartItems(cart.items as CartItem[]);
+    const prices = calcPrice(items);
+
+    // Never charge for something else than the shopper was shown
+    if (changed || Number(prices.totalPrice) !== Number(cart.totalPrice)) {
+      await prisma.cart.update({
+        where: { id: cart.id },
+        data: { items: items as Prisma.CartUpdateitemsInput[], ...prices },
+      });
+
+      return {
+        success: false,
+        message:
+          'Prices or stock have changed, so your cart was updated. Please check it before you order',
+        redirectTo: '/cart',
+      };
+    }
+
     // Create order object
     const order = insertOrderSchema.parse({
       userId: user.id,
       shippingAddress: user.address,
       paymentMethod: user.paymentMethod,
-      itemsPrice: cart.itemsPrice,
-      shippingPrice: cart.shippingPrice,
-      taxPrice: cart.taxPrice,
-      totalPrice: cart.totalPrice,
+      ...prices,
     });
 
     // Create a transaction to create order and order items in database
@@ -67,11 +85,10 @@ export async function createOrder() {
       // Create order
       const insertedOrder = await tx.order.create({ data: order });
       // Create order items from the cart items
-      for (const item of cart.items as CartItem[]) {
+      for (const item of items) {
         await tx.orderItem.create({
           data: {
             ...item,
-            price: item.price,
             orderId: insertedOrder.id,
           },
         });
