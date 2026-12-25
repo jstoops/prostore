@@ -20,7 +20,7 @@ Give the new session access to both repositories, `prostore` and `security-advis
 
 - Merged: these documents (#3), the build fix, CI and CodeQL (#4), package updates (#5), Zod 4 (#6), and checks of the caller in
   every server action (#7). The original implementation plan was added (#9).
-- Written, waiting for its pull request: prices and quantities, the second area of task 4.
+- In review: prices and quantities, the second area of task 4 (#11).
 - Lint, types, 206 unit tests and the build pass, and `npm audit` is clean.
 - Nothing deploys from Git: `vercel.json` turns it off. The QA site doesn't have the changes above yet.
 - The [UAT script](uat-script.md) has never been done.
