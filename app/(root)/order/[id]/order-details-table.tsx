@@ -259,6 +259,12 @@ const OrderDetailsTable = ({
                 />
               )}
 
+              {!isPaid && paymentMethod === 'Stripe' && !stripeClientSecret && (
+                <p>
+                  Your payment is being processed. Reload this page in a moment.
+                </p>
+              )}
+
               {/* Cash On Delivery */}
               {isAdmin && !isPaid && paymentMethod === 'CashOnDelivery' && (
                 <MarkAsPaidButton />

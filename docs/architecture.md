@@ -285,8 +285,10 @@ sequenceDiagram
   Server->>DB: keep PayPal's id on the order
   Shopper->>PayPal: approve
   Page->>Server: approvePayPalOrder
+  Server->>Server: not paid yet, and PayPal's id is the order's
   Server->>PayPal: take the money
   PayPal-->>Server: result
+  Server->>Server: completed, for the whole total, in US dollars
   Server->>DB: mark paid and lower the stock, together
   Server-->>Shopper: receipt by email
 ```
@@ -302,18 +304,20 @@ sequenceDiagram
   participant DB as PostgreSQL
 
   Page->>Stripe: create a payment for the total, with the order id
+  Page->>DB: keep Stripe's id on the order, to use the same payment next time
   Stripe-->>Page: client secret
   Shopper->>Stripe: card details, in Stripe's form
   Stripe-->>Shopper: back to the thank-you page
   Stripe->>Hook: charge.succeeded, signed
-  Hook->>Hook: check the signature
+  Hook->>Hook: check the signature, the total and the currency
   Hook->>DB: mark paid and lower the stock, together
 ```
 
 **Cash on delivery:** an admin selects Mark as Paid on the order page.
 
 The shop never sees a card number. All three end in `updateOrderToPaid` in
-[`lib/orders.ts`](../lib/orders.ts), which the browser can't call.
+[`lib/orders.ts`](../lib/orders.ts), which the browser can't call. It marks an
+order paid once: the same payment reported again changes nothing, and any other is refused and logged.
 
 ## Physical architecture
 
@@ -390,3 +394,4 @@ wrote the reason down, and it isn't guessed here.
 | DD-16 | 2026-12-24 | Nothing deploys from Git until the build and the security fixes are done | A failing Vercel check on every pull request ([#3](https://github.com/jstoops/prostore/pull/3)) | To turn back on by hand, in `vercel.json` | In use |
 | DD-17 | 2026-12-24 | Actions check the caller themselves, and read the role from the database. Functions that aren't for the browser are outside `lib/actions` | The browser can call any action, whatever the pages show | One more small query for admins. A changed role works at once, though the menu shows it only after signing in again | In use |
 | DD-18 | 2026-12-25 | The browser sends only a product's id to the cart. The rest comes from the database, and is read again when the order is placed. If that changes the price or quantity, the shopper sees the new cart before ordering | The database is the only source for money, and nobody should pay an amount they weren't shown | One more query for each order. Placing an order can send the shopper back to the cart | In use |
+| DD-19 | 2026-12-25 | An order has one payment at a time, whose id is kept on it, and is marked paid only by a completed payment of its exact total in US dollars. The webhook answers 200 to a charge it can't use, and logs it | A shopper shouldn't pay twice, and Stripe repeats an event that it gets an error for | Someone must look at the log for payments that weren't used, and refund them | In use |

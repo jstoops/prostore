@@ -11,7 +11,7 @@ The code was reviewed and these documents written (#3). The build is fixed, CI a
 the packages are up to date within their major versions, and Zod is on 4. `npm audit` is clean.
 
 **Start here:** the security fixes ([task 4](maintenance-plan.md#4-security-review-and-fixes)), before the functionality ones.
-Who may do what, and prices and quantities, are done; payments come next.
+Who may do what, prices and quantities, and payments are done; accounts and sessions come next.
 
 **The maintainer's original [implementation-plan.md](implementation-plan.md) is in** (#9), as rough notes. Parts are out of date, so don't follow
 it as instructions. Tidying it, and moving its reasons to the specification and the architecture, is
@@ -62,7 +62,8 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
   **throwaway copy** (with its own `node_modules`, not a link) replace the adapter with a plain `new PrismaClient()`, then `npx prisma migrate deploy`, load
   the seed, build and `npx next start`. Set `AUTH_SECRET` and `AUTH_TRUST_HOST=true`. This is how the "Seen"
   problems in the plan were reproduced. Task 5 makes the copy unnecessary.
-- **PayPal, Stripe, Resend and UploadThing are blocked.** To try the Stripe webhook, sign a made-up event with
+- **PayPal, Stripe, Resend and UploadThing are blocked.** A small local server can stand in for the first two: set
+  `PAYPAL_API_URL`, and in the copy give `new Stripe` a `host`, `port` and `protocol`. To try the Stripe webhook, sign a made-up event with
   `stripe.webhooks.generateTestHeaderString`.
 - **Only `gh api` (REST) works,** not `gh pr`.
 

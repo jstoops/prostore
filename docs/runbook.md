@@ -180,14 +180,15 @@ order paid. In Stripe, open the webhook's deliveries:
 | Answer | Cause | Fix |
 |---|---|---|
 | none | no endpoint, or a wrong address | [set it up](#set-up-stripes-webhook), then resend the event |
-| 500 `No signatures found matching` in the log | a wrong `STRIPE_WEBHOOK_SECRET` | correct it, redeploy, resend |
-| 500 `Order is already paid` | Stripe sent it twice (F-05) | nothing |
-| 500, other | the order was deleted, or the database is down | look at the log. Refund if there is no order |
+| 400, and `Stripe webhook refused` in the log | a wrong `STRIPE_WEBHOOK_SECRET` | correct it, redeploy, resend |
+| 200, and `Stripe charge … not used` in the log | the order is deleted, already paid by another payment, or for another total | refund the charge in Stripe |
+| 500 | the database is down | look at the log. Stripe sends it again by itself |
 
 ### A PayPal payment fails
 
-`Error in PayPal payment` means that PayPal's answer didn't match the order. Look the payment up in PayPal
-before the shopper pays again. Errors with `invalid_client`: the id and secret aren't from the same app,
+`PayPal payment … not used for order …` in the log means that PayPal may have the money, but the order isn't marked
+paid: it's pending, for another amount, or the order was paid already. Look the payment up in PayPal before the shopper
+pays again, and refund it if it isn't needed (F-30). Errors with `invalid_client`: the id and secret aren't from the same app,
 or `PAYPAL_API_URL` is for the other environment.
 
 ### No receipt arrives
