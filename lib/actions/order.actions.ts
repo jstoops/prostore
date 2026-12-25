@@ -240,7 +240,7 @@ export async function approvePayPalOrder(
         },
       });
     } catch (error) {
-      console.error(`PayPal payment ${paypalId} not used for order ${orderId}:`, error);
+      console.error('PayPal payment not used:', paypalId, 'order:', order.id, error);
       throw error;
     }
 

@@ -42,6 +42,8 @@ What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
 - The "Do now" list at the top of the private findings.
 - [A ruleset on `main`](maintenance-plan.md#2-add-ci) that requires the CI jobs. Until then, a failing check doesn't stop a merge.
 - The [settings checklist](security-review.md#4-settings-outside-the-code).
+- Look at the open [code scanning alerts](https://github.com/jstoops/prostore/security/code-scanning) for `main`. A cloud session isn't
+  allowed to read them, only whether a pull request adds new ones. Tell the session, or put them in the private findings.
 - Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer): 11 first, then 1 to 3.
 
 ## Before ending a session

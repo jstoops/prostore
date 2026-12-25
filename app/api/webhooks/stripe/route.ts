@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
     if (!(error instanceof PaymentError)) throw error;
 
     // Stripe has the money, so someone must look at it
-    console.error(`Stripe charge ${object.id} not used: ${error.message}`);
+    console.error('Stripe charge not used:', object.id, error.message);
     return NextResponse.json({ message: error.message });
   }
 

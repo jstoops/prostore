@@ -109,7 +109,7 @@ describe('Stripe webhook', () => {
 
     const response = await POST(request());
     expect(response.status).toBe(200);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('ch_1'));
+    expect(log).toHaveBeenCalledWith('Stripe charge not used:', 'ch_1', 'Order not found');
   });
 
   it('fails when the order could not be saved, so that Stripe sends it again', async () => {

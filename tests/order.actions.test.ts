@@ -435,7 +435,13 @@ describe('PayPal orders', () => {
       success: false,
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('PAY-1'), expect.any(Error));
+    expect(log).toHaveBeenCalledWith(
+      'PayPal payment not used:',
+      'PAY-1',
+      'order:',
+      ORDER_ID,
+      expect.any(Error)
+    );
   });
 
   it('starts no PayPal payment for an order that is paid or paid another way', async () => {
