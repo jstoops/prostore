@@ -13,8 +13,9 @@ the packages are up to date within their major versions, and Zod is on 4. `npm a
 **Start here:** the security fixes ([task 4](maintenance-plan.md#4-security-review-and-fixes)), before the functionality ones.
 Who may do what is done; prices and quantities come next.
 
-**The maintainer will add `implementation-plan.md`** themselves. Don't write one. Link to it from the specification and
-the architecture once it's there.
+**The maintainer's original [implementation-plan.md](implementation-plan.md) is in** (#9), as rough notes. Parts are out of date, so don't follow
+it as instructions. Tidying it, and moving its reasons to the specification and the architecture, is
+[task 10](maintenance-plan.md#10-clean-up-the-implementation-plan).
 
 **The security findings aren't in this repository.** They're in the maintainer's private security repository.
 

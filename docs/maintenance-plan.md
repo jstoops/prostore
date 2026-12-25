@@ -71,6 +71,7 @@ In priority order.
 | 7 | [Test the important functionality](#7-test-the-important-functionality) | to do, with tasks 4 to 6 |
 | 8 | [Do the UAT script once](#8-do-the-uat-script-once) | to do on the QA site; required before production |
 | 9 | [Clean up](#9-clean-up) | to do |
+| 10 | [Clean up the implementation plan](#10-clean-up-the-implementation-plan) | to do; documents only, so at any time |
 
 ### 1. Make `main` build and deploy
 
@@ -240,6 +241,44 @@ QA site (see the [runbook](runbook.md#environments)) before going to production,
 - The README lists React Toastify, which the shop doesn't use.
 - Check for packages that nothing uses.
 - Add indexes, see [below](#check-the-databases-indexes).
+
+### 10. Clean up the implementation plan
+
+[implementation-plan.md](implementation-plan.md) is the maintainer's original build notes (#9), about 550 lines. Tidy it into a
+short record of how the site was built, and move the reasons in it to the documents that need them. It only changes
+documents, so it can be done at any time, in its own pull request.
+
+1. **Collect the reasons first,** before anything is cut:
+
+   | In the notes | Goes to |
+   |---|---|
+   | Neon has a generous free tier through Vercel. Prisma suits TypeScript, and works with most databases | DD-02 |
+   | Neon's adapter is there because serverless functions can't easily keep a database connection open | DD-02 |
+   | A JWT identifies the user without asking the database again | DD-04 |
+   | The cookie ties a shopper to their cart, signed in or not | DD-06 |
+   | TypeScript only checks when the code is compiled; Zod checks while it runs | DD-07 |
+   | The webhook tells the app that a Stripe payment was made. It needs a public address, so it can't reach `localhost` | DD-09 |
+   | Stripe.js must be loaded from Stripe, never bundled or hosted, for PCI compliance | a new security requirement, and a new decision |
+   | `bcrypt-ts-edge` was chosen because it works in serverless functions | a new decision |
+
+   Look for others while editing. In the [decision log](architecture.md#design-decision-log), replace "Not recorded" only where
+   the notes give a reason: they give none for DD-01, DD-08, DD-10 or DD-11. Check each against the code, as some have changed
+   since (DD-17 reads an admin's role from the database). In the [specification](specification.md), add only what the shop must
+   do, with new IDs, and update its traceability and gaps.
+2. **Fix the Markdown:** one title, a space after each `#`, real heading levels and nested lists, tables for the tools and
+   packages, code blocks with a language, links in place of bare addresses, and the spelling.
+3. **Make the build steps concise:** for each stage, what was built, the main commands and files, and a link to the official
+   guide. Leave out code that is now in the repository, click-by-click setup of outside services, and general notes on
+   VS Code, Git and snippets.
+4. **Don't repeat other documents.** Settings, Stripe's webhook and problems that can still happen belong in the
+   [runbook](runbook.md): move what it lacks, and link to it.
+5. **Mark or remove what is out of date,** so nobody follows it: `NEXTAUTH_*` (now `AUTH_SECRET`), `UPLOADTHING_SECRET` and
+   `UPLOADTHING_APPID` (now `UPLOADTHING_TOKEN`), the `driverAdapters` preview, `--legacy-peer-deps`, deploying on every push,
+   and turning off type or lint errors to get a build through.
+6. **Link to it** from the specification and the architecture.
+
+**Done when** it reads correctly on GitHub, every link works, and each reason in the notes is in the specification or the
+architecture, or was left out on purpose and the pull request says why.
 
 ## Security review before any release
 

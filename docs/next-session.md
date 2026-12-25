@@ -19,7 +19,7 @@ Give the new session access to both repositories, `prostore` and `security-advis
 ## Where it stopped
 
 - Merged: these documents (#3), the build fix, CI and CodeQL (#4), package updates (#5), Zod 4 (#6), and checks of the caller in
-  every server action (#7).
+  every server action (#7). The original implementation plan was added (#9).
 - Lint, types, 195 unit tests and the build pass, and `npm audit` is clean.
 - Nothing deploys from Git: `vercel.json` turns it off. The QA site doesn't have the changes above yet.
 - The [UAT script](uat-script.md) has never been done.
@@ -35,6 +35,8 @@ In this order, one pull request each:
 5. **[Turn deployments back on](maintenance-plan.md#1-make-main-build-and-deploy)** for the QA site once the security fixes are in, and do the UAT script there.
 6. **[The functionality issues](maintenance-plan.md#6-fix-the-functionality-issues),** orders and stock first.
 
+At any time, as it only changes documents: [clean up the implementation plan](maintenance-plan.md#10-clean-up-the-implementation-plan).
+
 ## Open questions
 
 For the maintainer. Write the answer in the document it belongs to, and remove the row here.
@@ -45,7 +47,6 @@ For the maintainer. Write the answer in the document it belongs to, and remove t
 | 2 | Take stock when an order is placed, and let unpaid orders be cancelled and expire? | Yes, after 24 hours, but not cash on delivery | F-01, in step 6 |
 | 3 | Guest cart and saved cart at sign-in: merge them? | Merge | F-19 |
 | 4 | Deleting an account: keep its orders without the name? | Keep them | F-04 |
-| 5 | When will the real `implementation-plan.md` be added? |  | links to it |
 
 The other, less urgent ones are in the plan's [decisions](maintenance-plan.md#decisions-for-the-maintainer).
 
