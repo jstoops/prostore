@@ -103,8 +103,8 @@ SELECT "productId", "userId", count(*) FROM "Review" GROUP BY 1, 2 HAVING count(
 `npx ts-node -O '{"module":"commonjs","moduleResolution":"node"}' db/seed.ts`
 
 It **deletes every product and user first, and with them every order, cart and review**, without
-asking. Check which database `DATABASE_URL` in `.env` is before running it. The sample accounts are
-for development only.
+asking. Check which database `DATABASE_URL` in `.env` is before running it. It prints new passwords for the two
+sample accounts, which are for development only. They aren't kept anywhere else.
 
 ### Make someone an admin
 
@@ -114,7 +114,7 @@ An admin does it: Admin, Users, Edit, Role. For the first admin of a new databas
 UPDATE "User" SET role = 'admin' WHERE email = '<their email>';
 ```
 
-They sign out and in again. Log it, without the email.
+It works at once. Log it, without the email.
 
 ### Set up Stripe's webhook
 
@@ -142,9 +142,16 @@ its own.
 Set the new value in Vercel, **redeploy**, check the site, then revoke the old one. Log it without the
 value.
 
-### Sign everyone out
+### Sign people out
 
-Change `AUTH_SECRET` and redeploy.
+**When:** someone may have used an account that isn't theirs. It works at once, without a deployment.
+
+```sql
+DELETE FROM "Session" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<their email>');
+```
+
+Without the `WHERE`, it signs everyone out. If `AUTH_SECRET` may have leaked, [change it](#change-a-secret) instead: that
+signs everyone out as well.
 
 ### Refund an order
 

@@ -5,6 +5,13 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import { compareSync } from 'bcrypt-ts-edge';
 import { cookies } from 'next/headers';
 import { authConfig } from './auth.config';
+import { signInFormSchema } from './lib/validators';
+import {
+  endSession,
+  findSession,
+  SESSION_MAX_AGE,
+  startSession,
+} from './lib/sessions';
 
 const config = {
   pages: {
@@ -13,7 +20,7 @@ const config = {
   },
   session: {
     strategy: 'jwt' as const,
-    maxAge: 30 * 24 * 60 * 60, // 30 days
+    maxAge: SESSION_MAX_AGE,
   },
   adapter: PrismaAdapter(prisma),
   providers: [
@@ -23,21 +30,19 @@ const config = {
         password: { type: 'password' },
       },
       async authorize(credentials) {
-        if (credentials == null) return null;
+        // The browser can also call this without the sign-in form
+        const parsed = signInFormSchema.safeParse(credentials);
+        if (!parsed.success) return null;
+        const { email, password } = parsed.data;
 
         // Find user in database
         const user = await prisma.user.findFirst({
-          where: {
-            email: credentials.email as string,
-          },
+          where: { email },
         });
 
         // Check if user exists and if the password matches
         if (user && user.password) {
-          const isMatch = compareSync(
-            credentials.password as string,
-            user.password
-          );
+          const isMatch = compareSync(password, user.password);
 
           // If password is correct, return user
           if (isMatch) {
@@ -73,6 +78,7 @@ const config = {
       if (user) {
         token.id = user.id;
         token.role = user.role;
+        token.sessionToken = await startSession(user.id);
 
         // If user has no name then use the email
         if (user.name == 'NO_NAME') {
@@ -108,6 +114,12 @@ const config = {
             }
           }
         }
+      } else {
+        // Signed in before: null signs them out
+        const current = await findSession(token.sessionToken);
+        if (!current || current.userId !== token.sub) return null;
+
+        token.role = current.role;
       }
 
       // Handle session updates
@@ -118,6 +130,12 @@ const config = {
       return token;
     },
     ...authConfig.callbacks,
+  },
+  events: {
+    async signOut(message: object) {
+      const { token } = message as { token?: { sessionToken?: unknown } };
+      await endSession(token?.sessionToken);
+    },
   },
 };
 

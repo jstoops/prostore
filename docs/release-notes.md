@@ -18,9 +18,14 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 - **Deployments from Git are off,** in `vercel.json`. See
   [task 1 of the plan](maintenance-plan.md#1-make-main-build-and-deploy).
   ([#3](https://github.com/jstoops/prostore/pull/3))
+- **Everyone must sign in again** after the deployment, since older sessions have no row in the database.
 
 ### Security
 
+- **Sessions can be ended.** Signing out, deleting an account or changing a role works at once, also for a copied cookie.
+- **New passwords** need at least 15 characters, and ones that are easy to guess are refused. Older accounts keep theirs.
+- **The sign-in form starts empty,** and the sample accounts get new passwords each time the sample data is loaded.
+- **Signing in only leads back to the shop's own pages.**
 - **An order is marked paid only once, by a completed payment of its exact total in US dollars.** PayPal payments are
   checked before the money is taken, and only cash on delivery orders can be marked paid by hand.
   ([#12](https://github.com/jstoops/prostore/pull/12))

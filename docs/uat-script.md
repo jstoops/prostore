@@ -93,7 +93,7 @@ In the **shopper** window.
 |---|---|---|---|---|---|
 | 9 | P1 | Search for the test product, and open it. Select **Add To Cart** | It shows **your picture** and $20.00. A message says it was added, and plus and minus buttons show the number 1 | ☐ | ☐ |
 | 10 | P1 | Select plus, then open **Cart** | 2 of the test product, and "Subtotal (2)" with $40.00 | ☐ | ☐ |
-| 11 | P1 | Select **Proceed to Checkout**, then **Sign Up**. Use the name `UAT Shopper`, an email with today's date such as `uat-20270115@example.com` (or your own, to get the receipt), and a new password used nowhere else | You're signed in, and the cart still has the 2 items. Go back to checkout if you aren't there | ☐ | ☐ |
+| 11 | P1 | Select **Proceed to Checkout**, then **Sign Up**. Use the name `UAT Shopper`, an email with today's date such as `uat-20270115@example.com` (or your own, to get the receipt), and a new password of at least 15 characters, used nowhere else | You're signed in, and the cart still has the 2 items. Go back to checkout if you aren't there | ☐ | ☐ |
 | 12 | P1 | Enter a made-up address with the country `US`, and select **Continue**. Choose **PayPal**, and **Continue** | The Place Order page shows the address, PayPal, Items $40.00, Tax $6.00, Shipping $10.00 and Total $56.00 | ☐ | ☐ |
 | 13 | P1 | Select **Place Order** | An order page shows the same amounts and "Not paid", with PayPal's buttons. The cart is empty | ☐ | ☐ |
 

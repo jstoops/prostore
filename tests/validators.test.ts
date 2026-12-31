@@ -85,16 +85,16 @@ describe('sign in and sign up schemas', () => {
     const valid = signUpFormSchema.parse({
       name: 'Jane Doe',
       email: 'jane@example.com',
-      password: 'secret1',
-      confirmPassword: 'secret1',
+      password: 'purple kettle walks north',
+      confirmPassword: 'purple kettle walks north',
     });
     expect(valid.name).toBe('Jane Doe');
 
     const mismatch = signUpFormSchema.safeParse({
       name: 'Jane Doe',
       email: 'jane@example.com',
-      password: 'secret1',
-      confirmPassword: 'secret2',
+      password: 'purple kettle walks north',
+      confirmPassword: 'purple kettle walks south',
     });
     expect(mismatch.success).toBe(false);
     if (!mismatch.success) {

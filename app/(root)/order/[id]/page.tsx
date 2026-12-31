@@ -3,7 +3,7 @@ import { getOrderById } from '@/lib/actions/order.actions';
 import { notFound } from 'next/navigation';
 import OrderDetailsTable from './order-details-table';
 import { ShippingAddress } from '@/types';
-import { isAdmin } from '@/lib/auth-guard';
+import { isAdmin, requireSignIn } from '@/lib/auth-guard';
 import { getStripeClientSecret } from '@/lib/stripe';
 
 export const metadata: Metadata = {
@@ -16,6 +16,8 @@ const OrderDetailsPage = async (props: {
   }>;
 }) => {
   const { id } = await props.params;
+
+  await requireSignIn(`/order/${id}`);
 
   const order = await getOrderById(id);
   if (!order) notFound();

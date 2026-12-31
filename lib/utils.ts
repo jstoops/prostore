@@ -11,6 +11,22 @@ export function convertToPlainObject<T>(value: T): T {
   return JSON.parse(JSON.stringify(value));
 }
 
+// Where to go after signing in: always a page of this site, whatever the
+// address says. NextAuth gives a full address, so only its path is used
+export function safeCallbackUrl(url: unknown): string {
+  if (typeof url !== 'string') return '/';
+
+  try {
+    const { protocol, pathname, search } = new URL(url, 'http://localhost');
+    if (!/^https?:$/.test(protocol)) return '/';
+
+    // Two slashes would start the address of another site
+    return pathname.replace(/^\/+/, '/') + search;
+  } catch {
+    return '/';
+  }
+}
+
 // Format number with decimal places
 export function formatNumberWithDecimal(num: number): string {
   const [int, decimal] = num.toString().split('.');

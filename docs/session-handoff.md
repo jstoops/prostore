@@ -15,13 +15,13 @@ Give the new session access to both repositories, `prostore` and `security-advis
 > private `security-advisory` repository. Tell me which decisions block the first step, then start on it. Make one pull request
 > for each area, and never describe an unfixed weakness in the public repository.
 
-## Where it stopped (2026-12-25)
+## Where it stopped (2026-12-31)
 
 - **Merged:** the review and these documents (#3), the build fix, CI and CodeQL (#4), package updates (#5), Zod 4 (#6), checks of
-  the caller in every server action (#7), prices and quantities (#11), and payments (#12). That's three of the eight areas of the
-  security fixes.
-- **Nothing is half done:** no branch or pull request with code is open.
-- **Checks:** lint, types, 229 unit tests and the build pass, and `npm audit` is clean.
+  the caller in every server action (#7), prices and quantities (#11), and payments (#12).
+- **Written, waiting for its pull request:** accounts and sessions, the fourth of the eight areas of the security fixes. Limits on
+  guessing passwords are left.
+- **Checks:** lint, types, 276 unit tests and the build pass, and `npm audit` is clean.
 - **Nothing deploys from Git:** `vercel.json` turns it off, so the QA site has none of this yet. The [UAT script](uat-script.md)
   has never been done.
 - **The original [implementation-plan.md](implementation-plan.md) is in** (#9), as rough notes. Parts are out of date, so don't
@@ -31,9 +31,10 @@ Give the new session access to both repositories, `prostore` and `security-advis
 
 In this order, one pull request each:
 
-1. **Accounts and sessions** (S-05, S-06, S-08 and S-09 in the private findings), the next area of the [security fixes](maintenance-plan.md#4-security-review-and-fixes). Limits on
-   guessing passwords need [decision 11](maintenance-plan.md#decisions-for-the-maintainer); the rest doesn't.
-2. **The rest of the table** (S-12 to S-15) in the same task: data sent to the browser, uploads, browser protections and input.
+1. **Limits on guessing passwords** (the rest of S-09 in the private findings), once
+   [decision 11](maintenance-plan.md#decisions-for-the-maintainer) is made. Don't wait for it: go on with the next.
+2. **The rest of the table** (S-12 to S-15) in the [security fixes](maintenance-plan.md#4-security-review-and-fixes): data sent to the
+   browser, uploads, browser protections and input. It needs no answers first.
 3. **[Tests with a real PostgreSQL](maintenance-plan.md#5-test-against-a-real-postgresql).**
 
 What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
@@ -46,7 +47,7 @@ What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
 - Look at the open [code scanning alerts](https://github.com/jstoops/prostore/security/code-scanning) for `main`. A cloud session isn't
   allowed to read them, only whether a pull request adds new ones. The one reported on 2026-12-25 is fixed in the code of `main`
   (S-18 in the private findings): check that GitHub closed it. Tell the session about any others.
-- Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer): 11 first, then 1 to 3.
+- Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer): 11 first, then 12 and 1 to 3.
 
 ## Before ending a session
 
@@ -110,6 +111,8 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
 - **Every function exported from a `'use server'` file can become a public address.** Start it with a check from
   `lib/auth-guard.ts`, and add it to the table in `tests/access.test.ts`, which fails without it. Put helpers that
   aren't actions in another file, as in `lib/cart.ts`, `lib/orders.ts` and `lib/users.ts`.
+- **A page for signed-in users starts with `requireSignIn(path)`.** The middleware only sees a cookie, and lets an ended session
+  through.
 - **Never pass Prisma an id that may be `undefined`.** It leaves the condition out, and matches every row. Use
   `requireUserId()`.
 - **Don't import `auth.ts` in the middleware.** It uses Prisma and bcrypt, which the edge can't run. Shared parts go in

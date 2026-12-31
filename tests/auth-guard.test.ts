@@ -20,6 +20,7 @@ import {
   isAdmin,
   ownOrders,
   requireAdmin,
+  requireSignIn,
   requireUserId,
 } from '@/lib/auth-guard';
 
@@ -88,5 +89,14 @@ describe('user checks', () => {
 
     signedInAs('admin', 'admin');
     await expect(ownOrders()).resolves.toEqual({});
+  });
+
+  it('sends a visitor from a page to sign in, and back', async () => {
+    (auth as jest.Mock).mockResolvedValue(null);
+    await expect(requireSignIn('/order/1')).rejects.toThrow('REDIRECT');
+    expect(redirect).toHaveBeenCalledWith('/sign-in?callbackUrl=%2Forder%2F1');
+
+    signedInAs('user', 'user');
+    await expect(requireSignIn('/order/1')).resolves.toBe('user-1');
   });
 });

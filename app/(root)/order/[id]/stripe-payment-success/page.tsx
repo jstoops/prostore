@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { getOrderById } from '@/lib/actions/order.actions';
+import { requireSignIn } from '@/lib/auth-guard';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import Stripe from 'stripe';
@@ -12,6 +13,8 @@ const SuccessPage = async (props: {
 }) => {
   const { id } = await props.params;
   const { payment_intent: paymentIntentId } = await props.searchParams;
+
+  await requireSignIn(`/order/${id}`);
 
   // Fetch order
   const order = await getOrderById(id);

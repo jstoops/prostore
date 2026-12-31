@@ -67,8 +67,8 @@ function formData(entries: Record<string, string>) {
 const credentials = {
   name: 'Jane Doe',
   email: 'jane@example.com',
-  password: 'secret1',
-  confirmPassword: 'secret1',
+  password: 'purple kettle walks north',
+  confirmPassword: 'purple kettle walks north',
 };
 
 describe('sign in and sign up', () => {
@@ -128,14 +128,14 @@ describe('sign in and sign up', () => {
     });
 
     const created = (prisma.user.create as jest.Mock).mock.calls[0][0].data;
-    expect(hashSync).toHaveBeenCalledWith('secret1', 10);
+    expect(hashSync).toHaveBeenCalledWith('purple kettle walks north', 10);
     expect(created.name).toBe('Jane Doe');
     expect(created.email).toBe('jane@example.com');
-    expect(created.password).toBe('hashed:secret1');
+    expect(created.password).toBe('hashed:purple kettle walks north');
     expect(created.confirmPassword).toBeUndefined();
     expect(signIn).toHaveBeenCalledWith('credentials', {
       email: 'jane@example.com',
-      password: 'secret1',
+      password: 'purple kettle walks north',
     });
   });
 

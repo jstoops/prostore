@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { formatNumberWithDecimal } from './utils';
 import { PAYMENT_METHODS } from './constants';
+import {
+  isEasyPassword,
+  PASSWORD_MAX_BYTES,
+  PASSWORD_MIN_LENGTH,
+} from './password';
 
 const currency = z
   .string()
@@ -29,10 +34,11 @@ export const updateProductSchema = insertProductSchema.extend({
   id: z.string().min(1, 'Id is required'),
 });
 
-// Schema for signing users in
+// Schema for signing users in. The rules for new passwords aren't here, since
+// older accounts may have been made with other ones
 export const signInFormSchema = z.object({
   email: z.string().email('Invalid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: z.string().min(1, 'Password is required'),
 });
 
 // Schema for signing up a user
@@ -40,15 +46,31 @@ export const signUpFormSchema = z
   .object({
     name: z.string().min(3, 'Name must be at least 3 characters'),
     email: z.string().email('Invalid email address'),
-    password: z.string().min(6, 'Password must be at least 6 characters'),
-    confirmPassword: z
+    password: z
       .string()
-      .min(6, 'Confirm password must be at least 6 characters'),
+      .min(
+        PASSWORD_MIN_LENGTH,
+        `Password must be at least ${PASSWORD_MIN_LENGTH} characters`
+      )
+      .refine(
+        (value) =>
+          new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES,
+        'Password is too long'
+      ),
+    confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords don't match",
     path: ['confirmPassword'],
-  });
+  })
+  .refine(
+    (data) =>
+      !isEasyPassword(data.password, [data.name, data.email.split('@')[0]]),
+    {
+      message: 'This password is easy to guess. Please choose another one',
+      path: ['password'],
+    }
+  );
 
 // Cart Schemas
 export const productIdSchema = z.string().min(1, 'Product is required');

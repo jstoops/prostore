@@ -14,6 +14,15 @@ export async function requireUserId(): Promise<string> {
   return userId;
 }
 
+// For pages. The middleware only sees that there is a cookie, so a session that
+// was ended gets this far
+export async function requireSignIn(path: string): Promise<string> {
+  const userId = (await auth())?.user?.id;
+  if (!userId) redirect(`/sign-in?callbackUrl=${encodeURIComponent(path)}`);
+
+  return userId;
+}
+
 // Reads the role from the database, since the session keeps the role that the
 // user had when they signed in
 export async function isAdmin(): Promise<boolean> {

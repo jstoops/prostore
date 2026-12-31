@@ -1,4 +1,6 @@
 import { PrismaClient } from '@prisma/client';
+import { randomBytes } from 'crypto';
+import { hashSync } from 'bcrypt-ts-edge';
 import sampleData from './sample-data';
 
 async function main() {
@@ -10,7 +12,15 @@ async function main() {
   await prisma.user.deleteMany();
 
   await prisma.product.createMany({ data: sampleData.products });
-  await prisma.user.createMany({ data: sampleData.users });
+
+  // New passwords each time, since this file is public
+  for (const user of sampleData.users) {
+    const password = randomBytes(15).toString('base64url');
+    await prisma.user.create({
+      data: { ...user, password: hashSync(password, 10) },
+    });
+    console.log(`${user.role}: ${user.email}, password ${password}`);
+  }
 
   console.log('Database seeded successfully!');
 }

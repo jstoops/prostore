@@ -49,7 +49,15 @@ jest.mock('next-auth', () => ({
   },
 }));
 
+jest.mock('@/lib/sessions', () => ({
+  SESSION_MAX_AGE: 2592000,
+  startSession: jest.fn(async () => 'token-1'),
+  findSession: jest.fn(),
+  endSession: jest.fn(),
+}));
+
 import { compareSync } from 'bcrypt-ts-edge';
+import { endSession, findSession, startSession } from '@/lib/sessions';
 import { cookies } from 'next/headers';
 import { prisma } from '@/db/prisma';
 import '@/auth';
@@ -58,6 +66,7 @@ type AuthConfig = {
   pages: { signIn: string; error: string };
   session: { strategy: string; maxAge: number };
   providers: unknown[];
+  events: { signOut: (message: object) => Promise<void> };
   callbacks: {
     jwt: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
     session: (args: Record<string, unknown>) => Promise<{
@@ -92,6 +101,17 @@ describe('credentials authorize', () => {
 
   it('returns null when credentials are missing', async () => {
     await expect(credentialsConfig().authorize(null)).resolves.toBeNull();
+  });
+
+  // The browser can call this without the form. Prisma would match any user
+  // without an email
+  it.each<[string, Record<string, string>]>([
+    ['an email', { password: 'secret' }],
+    ['a valid email', { email: 'x', password: 'secret' }],
+    ['a password', { email: 'jane@example.com' }],
+  ])('looks for nobody without %s', async (_what, sent) => {
+    await expect(credentialsConfig().authorize(sent)).resolves.toBeNull();
+    expect(prisma.user.findFirst).not.toHaveBeenCalled();
   });
 
   it('returns null when the user does not exist', async () => {
@@ -212,7 +232,9 @@ describe('auth callbacks', () => {
       id: 'user-1',
       role: 'user',
       name: 'ada',
+      sessionToken: 'token-1',
     });
+    expect(startSession).toHaveBeenCalledWith('user-1');
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },
       data: { name: 'ada' },
@@ -266,15 +288,44 @@ describe('auth callbacks', () => {
     expect(prisma.cart.findFirst).not.toHaveBeenCalled();
   });
 
-  it('returns the token unchanged when there is no user', async () => {
-    const token = { sub: 'user-1', name: 'Jane' };
-    await expect(authConfig().callbacks.jwt({ token })).resolves.toBe(token);
+  it('keeps a session that is still there, with the role that the user has now', async () => {
+    (findSession as jest.Mock).mockResolvedValue({ userId: 'user-1', role: 'user' });
+    await expect(
+      authConfig().callbacks.jwt({
+        token: { sub: 'user-1', role: 'admin', name: 'Jane', sessionToken: 'token-1' },
+      })
+    ).resolves.toEqual({
+      sub: 'user-1',
+      role: 'user',
+      name: 'Jane',
+      sessionToken: 'token-1',
+    });
+    expect(findSession).toHaveBeenCalledWith('token-1');
+    expect(startSession).not.toHaveBeenCalled();
+  });
+
+  it.each([null, { userId: 'someone-else', role: 'admin' }])(
+    'signs out when the session has ended or is not theirs (%j)',
+    async (session) => {
+      (findSession as jest.Mock).mockResolvedValue(session);
+      await expect(
+        authConfig().callbacks.jwt({ token: { sub: 'user-1', sessionToken: 'token-1' } })
+      ).resolves.toBeNull();
+    }
+  );
+
+  it('ends the session when the user signs out', async () => {
+    await authConfig().events.signOut({ token: { sessionToken: 'token-1' } });
+    expect(endSession).toHaveBeenCalledWith('token-1');
+    await authConfig().events.signOut({});
+    expect(endSession).toHaveBeenLastCalledWith(undefined);
   });
 
   it('updates the token name from a session update', async () => {
+    (findSession as jest.Mock).mockResolvedValue({ userId: 'user-1', role: 'user' });
     await expect(
       authConfig().callbacks.jwt({
-        token: { name: 'Old' },
+        token: { sub: 'user-1', name: 'Old' },
         trigger: 'update',
         session: { user: { name: 'New' } },
       })
@@ -282,7 +333,7 @@ describe('auth callbacks', () => {
 
     await expect(
       authConfig().callbacks.jwt({
-        token: { name: 'Old' },
+        token: { sub: 'user-1', name: 'Old' },
         trigger: 'update',
         session: { user: { name: '' } },
       })

@@ -92,8 +92,8 @@ The shop doesn't do these today:
 |---|---|---|---|---|
 | FR-10 | Anyone can register with a name, email and password, and is then signed in | BR-02 | [users]: “registers a user with a hashed password and signs them in”<br>[validators]: “requires matching passwords on sign up”<br>UAT 11 | |
 | FR-11 | An email belongs to one account only, whatever its letter case | BR-02 | [users]: “returns validation and unique-constraint errors from sign up” | F-15 |
-| FR-12 | Users can sign in, and return to the page they came from. A session lasts 30 days | BR-02 | [sign-in]: “returns the public user when the password matches”<br>[users]: “hides credential failures behind one message”<br>[sign-in]: “configures the credentials session”<br>UAT 18 | |
-| FR-13 | Signing out ends the session in that browser, and empties the cart | BR-02 | [users]: “deletes the current cart before signing out”<br>UAT 17 | |
+| FR-12 | Users can sign in, and return to the page they came from. A session lasts 30 days | BR-02 | [sign-in]: “returns the public user when the password matches”<br>[users]: “hides credential failures behind one message”<br>[sign-in]: “configures the credentials session”<br>[sessions]: “starts one for 30 days, and tidies up the expired ones”<br>UAT 18 | |
+| FR-13 | Signing out ends the session in that browser, and empties the cart | BR-02 | [users]: “deletes the current cart before signing out”<br>[sign-in]: “ends the session when the user signs out”<br>UAT 17 | |
 | FR-14 | Users can change their own name | BR-02 | [users]: “updates only the profile name” | |
 
 ### Cart and checkout
@@ -228,6 +228,7 @@ What the shop does wrong is in the Gap columns above, and the order to fix it in
 [reviews]: ../tests/review.actions.test.ts
 [sign-in]: ../tests/auth.test.ts
 [Stripe]: ../tests/stripe.test.ts
+[sessions]: ../tests/sessions.test.ts
 [users]: ../tests/user.actions.test.ts
 [utils]: ../tests/utils.test.ts
 [validators]: ../tests/validators.test.ts
