@@ -19,8 +19,8 @@ fixed.
 
 | Part | Status |
 |---|---|
-| [1. The code](#1-the-code) | read 2026-12-24; findings given to the maintainer privately; fixes to do |
-| [2. Packages and versions](#2-packages-and-versions) | checked 2026-12-24; updates to do |
+| [1. The code](#1-the-code) | read 2026-12-24; all findings fixed, and on the QA site since 2026-12-31 |
+| [2. Packages and versions](#2-packages-and-versions) | done; nothing high or critical on 2026-12-31 |
 | [3. Secrets](#3-secrets) | history searched 2026-12-24; alerts to be checked by jstoops |
 | [4. Settings outside the code](#4-settings-outside-the-code) | to do: jstoops |
 | [5. Decisions](#5-decisions) | to do: jstoops |
@@ -33,11 +33,20 @@ parts were tried in a throwaway copy with a local PostgreSQL. The hosted site wa
 What the review covered, and what each fix must prove, is the table in
 [task 4 of the plan](maintenance-plan.md#4-security-review-and-fixes).
 
-**Findings fixed:** none yet. Add each here with its pull request once it's merged and deployed.
+**Findings fixed,** and on the QA site since 2026-12-31 (`99ade41`). Add each later one here once it's merged and deployed:
+
+| What the shop now does | Pull request |
+|---|---|
+| Every action checks who is calling it, and password hashes stay on the server | [#7](https://github.com/jstoops/prostore/pull/7) |
+| Prices, names and quantities come from the database | [#11](https://github.com/jstoops/prostore/pull/11) |
+| An order is marked paid once, by a completed payment of its exact total | [#12](https://github.com/jstoops/prostore/pull/12) |
+| Sessions can be ended, new passwords follow NIST's rules, attempts to sign in are limited, and signing in leads only to the shop's own pages | [#14](https://github.com/jstoops/prostore/pull/14) |
+| The browser gets only the data it needs. Headers, cookies, uploads and input have limits | [#15](https://github.com/jstoops/prostore/pull/15) |
+| Packages without high or critical advisories | [#5](https://github.com/jstoops/prostore/pull/5), [#6](https://github.com/jstoops/prostore/pull/6), [#14](https://github.com/jstoops/prostore/pull/14) |
 
 ### 2. Packages and versions
 
-`npm audit` isn't clean on 2026-12-24. The updates are
+`npm audit` wasn't clean on 2026-12-24. The updates were
 [task 3 of the plan](maintenance-plan.md#3-first-package-run). Fixed before this review: the
 advisories open on 2026-10-05 ([#2](https://github.com/jstoops/prostore/pull/2)).
 
@@ -78,7 +87,7 @@ Only the maintainer can see most of these. Tick each one that matches, and add a
 - [ ] **Settings** match the runbook's [Settings](runbook.md#settings). Each secret is marked
   sensitive, and previews don't have production's.
 - [ ] **Firewall:** the rule that [limits sign-in attempts](runbook.md#limit-sign-in-attempts) is published, and works.
-- [ ] **Previews:** deployment protection is on, so previews aren't public.
+- [x] **Previews:** deployment protection is on, so previews aren't public (Standard Protection, 2026-12-31).
 - [ ] **Old deployments** that are still reachable are deleted.
 - [ ] **Logs** show no passwords, tokens or database addresses.
 

@@ -248,4 +248,8 @@ site or a database. Never a password, key, address or email.
 
 | Date | What | Where | Commit | Who | Result |
 |---|---|---|---|---|---|
+| 2026-12-31 | Deployed `main`, the first time since 2025-03-27 | QA | `99ade41` | the maintainer | deployed; UAT script to do |
+| 2026-12-31 | Changed the keys and secrets, and marked them sensitive | QA | | the maintainer | done |
+| 2026-12-31 | Loaded the sample data, with new passwords | QA database | | the maintainer | done |
+| 2026-12-31 | Published the rule that limits sign-in attempts | QA, Vercel's firewall | | the maintainer | published; to be tried |
 | 2026-12-24 | Searched the Git history for secrets; checked that secret scanning and push protection are on | GitHub | `2da8b51` | a Claude Code session, for the maintainer | none found; on |
