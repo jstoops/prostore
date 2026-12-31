@@ -21,7 +21,8 @@ Give the new session access to both repositories, `prostore` and `security-advis
   the caller in every server action (#7), prices and quantities (#11), and payments (#12).
 - **Written, waiting for its pull request:** accounts and sessions, the fourth of the eight areas of the security fixes. Limits on
   guessing passwords are left.
-- **Checks:** lint, types, 276 unit tests and the build pass, and `npm audit` is clean.
+- **Checks:** lint, types, 276 unit tests and the build pass. `npm audit` has new findings since 2026-12-31, and
+  fails in CI until `js-yaml` 4.3.2 under `overrides` in `package.json` becomes 4.3.3.
 - **Nothing deploys from Git:** `vercel.json` turns it off, so the QA site has none of this yet. The [UAT script](uat-script.md)
   has never been done.
 - **The original [implementation-plan.md](implementation-plan.md) is in** (#9), as rough notes. Parts are out of date, so don't

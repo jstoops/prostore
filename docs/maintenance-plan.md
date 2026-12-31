@@ -20,7 +20,7 @@ Checked 2026-12-24, with the build fix and CI in place.
 | Lint (`npm run lint`) | clean |
 | Types (`npm run typecheck`) | clean |
 | Build (`npm run build`) | works, without a database |
-| Packages (`npm audit`) | clean |
+| Packages (`npm audit`) | new advisories since 2026-12-31. The two high ones, only in the test tools, fail CI until `js-yaml` 4.3.2 under `overrides` in `package.json` becomes 4.3.3 |
 | CI (`.github/workflows/ci.yml`) | lint, types, unit tests, build and `npm audit`, on every push. CodeQL on pull requests, `main` and weekly |
 | Browser and real-database tests | none |
 
