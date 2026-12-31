@@ -252,6 +252,7 @@ sequenceDiagram
   Form->>Action: server action
   Action->>Action: check with Zod
   Action->>Auth: signIn
+  Auth->>Auth: ask Vercel's firewall: too many attempts?
   Auth->>DB: find the user by email
   DB-->>Auth: user, with the password's hash
   Auth->>Auth: compare with bcrypt
@@ -365,7 +366,7 @@ flowchart TB
 **Limits of this setup:**
 
 - **Nothing is remembered between requests in memory,** since each may run in another function. A limit
-  on requests needs a shared store, or Vercel's firewall.
+  on requests needs a shared store, or Vercel's firewall, which counts attempts to sign in (DD-22).
 - **Work after the answer may be cut off.** Wait for it, or use Next.js's `after()`.
 - **Each part is needed.** If Vercel or Neon is down, so is the shop. If PayPal or Stripe is down,
   shoppers can still order and choose another way to pay.
@@ -403,3 +404,4 @@ wrote the reason down, and it isn't guessed here.
 | DD-19 | 2026-12-25 | An order has one payment at a time, whose id is kept on it, and is marked paid only by a completed payment of its exact total in US dollars. The webhook answers 200 to a charge it can't use, and logs it | A shopper shouldn't pay twice, and Stripe repeats an event that it gets an error for | Someone must look at the log for payments that weren't used, and refund them | In use |
 | DD-20 | 2026-12-31 | Sessions are still JWTs in a cookie, but each has a row in the `Session` table that every request looks up | A cookie alone can't be taken back: signing out, deleting an account or changing a role must work at once | One small query for each request. Sessions from before must sign in again | In use |
 | DD-21 | 2026-12-31 | New passwords have at least 15 characters, no rules about kinds of characters, and are refused when they're easy to guess, by a check in the shop itself | NIST SP 800-63B-4. A list of leaked passwords would mean asking an outside service | Leaked passwords that aren't also simple are accepted. Older accounts keep theirs | In use |
+| DD-22 | 2026-12-31 | Vercel's firewall counts attempts to sign in, by network address and by account. The code asks it before checking a password | It needs no other service. A rule on the page's address alone would miss the other ways to sign in | Someone can keep an account from signing in for 10 minutes at a time. Counts are kept for each of Vercel's regions. If the firewall doesn't answer, people can still sign in | In use, once [the rule](runbook.md#limit-sign-in-attempts) is made |

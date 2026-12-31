@@ -127,6 +127,20 @@ It works at once. Log it, without the email.
 In development, `stripe listen --forward-to localhost:3000/api/webhooks/stripe` prints a secret of
 its own.
 
+### Limit sign-in attempts
+
+**When:** a new site, before anyone uses it. **Without this rule nothing is limited,** and Vercel's log says
+`Sign-in limit: not-found` at each attempt. †
+
+1. In Vercel, open the project, Firewall, Configure, New Rule. Name it `Sign-in attempts`.
+2. If: `@vercel/firewall`, with the rate limit ID `sign-in`, exactly.
+3. Then: Rate Limit, fixed window, **20 requests in 10 minutes**, counted by IP, and answer with the default (429).
+4. Save, and **publish** the change.
+5. Check it: sign in 21 times with a wrong password. The form then says "Too many attempts".
+
+The one rule counts twice: each network address, and each account. If the site has deployment protection, also turn on
+Protection Bypass for Automation, or the shop can't ask the firewall (`no answer from the firewall` in the log).
+
 ### Change a secret
 
 **When:** it may have leaked, or someone who had it has left.
@@ -178,6 +192,11 @@ See [Regular maintenance](maintenance-plan.md#regular-maintenance) in the plan.
 
 In production the page shows only a **digest** number. Search for it in Vercel's Logs. Known causes: an
 order or page number in the address that isn't valid (F-14), or the database can't be reached.
+
+### Someone can't sign in: "Too many attempts"
+
+There were too many attempts from their network, or to their account, perhaps by someone else. It ends by itself in 10
+minutes. If it keeps happening, look at who is asking under Firewall in Vercel, and block them there.
 
 ### A Stripe order stays unpaid
 

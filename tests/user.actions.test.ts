@@ -106,6 +106,23 @@ describe('sign in and sign up', () => {
     ).resolves.toEqual({ success: false, message: 'Invalid email or password' });
   });
 
+  it('says when there were too many attempts', async () => {
+    (signIn as jest.Mock).mockRejectedValue(
+      Object.assign(new Error('CredentialsSignin'), { code: 'too_many' })
+    );
+
+    await expect(
+      signInWithCredentials(null, formData({ email: 'a@example.com', password: 'x' }))
+    ).resolves.toEqual({
+      success: false,
+      message: 'Too many attempts. Please try again in 10 minutes',
+    });
+    await expect(signUpUser(null, formData(credentials))).resolves.toEqual({
+      success: false,
+      message: 'Your account is ready. Please sign in to it in 10 minutes',
+    });
+  });
+
   it('re-throws Next.js redirects from sign in and sign up', async () => {
     const redirectError = new Error('NEXT_REDIRECT');
     (isRedirectError as unknown as jest.Mock).mockReturnValue(true);

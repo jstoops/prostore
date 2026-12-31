@@ -26,6 +26,7 @@ change touches one, its steps are what to watch.
 | UploadThing | Uploading a picture, and showing it | 7, 9 |
 | Resend | The receipt | 15 |
 | Vercel | HTTPS, resized pictures, and the settings of the site | 1, 5 |
+| Vercel's firewall | Limiting attempts to sign in | [the runbook's check](runbook.md#limit-sign-in-attempts) |
 | People with different accounts | What each one may see and do | 6, 11, 17, 21, 25 to 28 |
 | Other browsers and phones | How it looks and works there | 29 to 31 |
 

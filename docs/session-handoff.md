@@ -19,10 +19,8 @@ Give the new session access to both repositories, `prostore` and `security-advis
 
 - **Merged:** the review and these documents (#3), the build fix, CI and CodeQL (#4), package updates (#5), Zod 4 (#6), checks of
   the caller in every server action (#7), prices and quantities (#11), and payments (#12).
-- **Written, waiting for its pull request:** accounts and sessions, the fourth of the eight areas of the security fixes. Limits on
-  guessing passwords are left.
-- **Checks:** lint, types, 276 unit tests and the build pass. `npm audit` has new findings since 2026-12-31, and
-  fails in CI until `js-yaml` 4.3.2 under `overrides` in `package.json` becomes 4.3.3.
+- **Written, waiting for its pull request:** accounts and sessions, the fourth of the eight areas of the security fixes.
+- **Checks:** lint, types, 287 unit tests and the build pass. `npm audit` has nothing high or critical.
 - **Nothing deploys from Git:** `vercel.json` turns it off, so the QA site has none of this yet. The [UAT script](uat-script.md)
   has never been done.
 - **The original [implementation-plan.md](implementation-plan.md) is in** (#9), as rough notes. Parts are out of date, so don't
@@ -32,11 +30,9 @@ Give the new session access to both repositories, `prostore` and `security-advis
 
 In this order, one pull request each:
 
-1. **Limits on guessing passwords** (the rest of S-09 in the private findings), once
-   [decision 11](maintenance-plan.md#decisions-for-the-maintainer) is made. Don't wait for it: go on with the next.
-2. **The rest of the table** (S-12 to S-15) in the [security fixes](maintenance-plan.md#4-security-review-and-fixes): data sent to the
+1. **The rest of the table** (S-12 to S-15) in the [security fixes](maintenance-plan.md#4-security-review-and-fixes): data sent to the
    browser, uploads, browser protections and input. It needs no answers first.
-3. **[Tests with a real PostgreSQL](maintenance-plan.md#5-test-against-a-real-postgresql).**
+2. **[Tests with a real PostgreSQL](maintenance-plan.md#5-test-against-a-real-postgresql).**
 
 What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
 
@@ -44,11 +40,12 @@ What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
 
 - The "Do now" list at the top of the private findings.
 - [A ruleset on `main`](maintenance-plan.md#2-add-ci) that requires the CI jobs. Until then, a failing check doesn't stop a merge.
+- [Make the firewall rule](runbook.md#limit-sign-in-attempts) that limits sign-in attempts, before the next deployment.
 - The [settings checklist](security-review.md#4-settings-outside-the-code).
 - Look at the open [code scanning alerts](https://github.com/jstoops/prostore/security/code-scanning) for `main`. A cloud session isn't
   allowed to read them, only whether a pull request adds new ones. The one reported on 2026-12-25 is fixed in the code of `main`
   (S-18 in the private findings): check that GitHub closed it. Tell the session about any others.
-- Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer): 11 first, then 12 and 1 to 3.
+- Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer): 1 to 3 first.
 
 ## Before ending a session
 

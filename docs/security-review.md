@@ -77,6 +77,7 @@ Only the maintainer can see most of these. Tick each one that matches, and add a
 - [ ] **GitHub access:** Vercel's GitHub app can only see the repositories it deploys.
 - [ ] **Settings** match the runbook's [Settings](runbook.md#settings). Each secret is marked
   sensitive, and previews don't have production's.
+- [ ] **Firewall:** the rule that [limits sign-in attempts](runbook.md#limit-sign-in-attempts) is published, and works.
 - [ ] **Previews:** deployment protection is on, so previews aren't public.
 - [ ] **Old deployments** that are still reachable are deleted.
 - [ ] **Logs** show no passwords, tokens or database addresses.

@@ -38,6 +38,7 @@ jest.mock('next-auth/providers/credentials', () => ({
 
 jest.mock('next-auth', () => ({
   __esModule: true,
+  CredentialsSignin: class extends Error {},
   default: (config: unknown) => {
     (globalThis as { __nextAuthConfig?: unknown }).__nextAuthConfig = config;
     return {
@@ -49,6 +50,10 @@ jest.mock('next-auth', () => ({
   },
 }));
 
+jest.mock('@/lib/sign-in-limit', () => ({
+  tooManySignIns: jest.fn(async () => false),
+}));
+
 jest.mock('@/lib/sessions', () => ({
   SESSION_MAX_AGE: 2592000,
   startSession: jest.fn(async () => 'token-1'),
@@ -58,6 +63,7 @@ jest.mock('@/lib/sessions', () => ({
 
 import { compareSync } from 'bcrypt-ts-edge';
 import { endSession, findSession, startSession } from '@/lib/sessions';
+import { tooManySignIns } from '@/lib/sign-in-limit';
 import { cookies } from 'next/headers';
 import { prisma } from '@/db/prisma';
 import '@/auth';
@@ -112,6 +118,18 @@ describe('credentials authorize', () => {
   ])('looks for nobody without %s', async (_what, sent) => {
     await expect(credentialsConfig().authorize(sent)).resolves.toBeNull();
     expect(prisma.user.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('checks no password after too many attempts, not even the right one', async () => {
+    (tooManySignIns as jest.Mock).mockResolvedValueOnce(true);
+    (prisma.user.findFirst as jest.Mock).mockResolvedValue(user);
+    (compareSync as jest.Mock).mockReturnValue(true);
+
+    await expect(
+      credentialsConfig().authorize({ email: user.email, password: 'secret' })
+    ).rejects.toMatchObject({ code: 'too_many' });
+    expect(tooManySignIns).toHaveBeenCalledWith(user.email);
+    expect(compareSync).not.toHaveBeenCalled();
   });
 
   it('returns null when the user does not exist', async () => {

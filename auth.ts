@@ -1,4 +1,4 @@
-import NextAuth from 'next-auth';
+import NextAuth, { CredentialsSignin } from 'next-auth';
 import { PrismaAdapter } from '@auth/prisma-adapter';
 import { prisma } from '@/db/prisma';
 import CredentialsProvider from 'next-auth/providers/credentials';
@@ -6,12 +6,17 @@ import { compareSync } from 'bcrypt-ts-edge';
 import { cookies } from 'next/headers';
 import { authConfig } from './auth.config';
 import { signInFormSchema } from './lib/validators';
+import { tooManySignIns } from './lib/sign-in-limit';
 import {
   endSession,
   findSession,
   SESSION_MAX_AGE,
   startSession,
 } from './lib/sessions';
+
+class TooManySignIns extends CredentialsSignin {
+  code = 'too_many';
+}
 
 const config = {
   pages: {
@@ -34,6 +39,8 @@ const config = {
         const parsed = signInFormSchema.safeParse(credentials);
         if (!parsed.success) return null;
         const { email, password } = parsed.data;
+
+        if (await tooManySignIns(email)) throw new TooManySignIns();
 
         // Find user in database
         const user = await prisma.user.findFirst({
