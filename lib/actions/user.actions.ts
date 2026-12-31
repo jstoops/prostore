@@ -19,6 +19,12 @@ import { Prisma } from '@prisma/client';
 import { getMyCart } from './cart.actions';
 import { assertAdmin, requireUserId } from '../auth-guard';
 
+// The code that auth.ts gives when there were too many attempts to sign in
+const isTooMany = (error: unknown) =>
+  (error as { code?: unknown } | null)?.code === 'too_many';
+
+const TOO_MANY = 'Too many attempts. Please try again in 10 minutes';
+
 // Sign in the user with credentials
 export async function signInWithCredentials(
   prevState: unknown,
@@ -37,7 +43,10 @@ export async function signInWithCredentials(
     if (isRedirectError(error)) {
       throw error;
     }
-    return { success: false, message: 'Invalid email or password' };
+    return {
+      success: false,
+      message: isTooMany(error) ? TOO_MANY : 'Invalid email or password',
+    };
   }
 }
 
@@ -84,6 +93,13 @@ export async function signUpUser(prevState: unknown, formData: FormData) {
   } catch (error) {
     if (isRedirectError(error)) {
       throw error;
+    }
+    // The account is made by now, only signing in to it failed
+    if (isTooMany(error)) {
+      return {
+        success: false,
+        message: 'Your account is ready. Please sign in to it in 10 minutes',
+      };
     }
     return { success: false, message: formatError(error) };
   }

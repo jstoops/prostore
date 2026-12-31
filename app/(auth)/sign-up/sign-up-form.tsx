@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { signUpDefaultValues } from '@/lib/constants';
+import { PASSWORD_MIN_LENGTH } from '@/lib/password';
 import Link from 'next/link';
 import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
@@ -62,9 +63,15 @@ const SignUpForm = () => {
             name='password'
             type='password'
             required
-            autoComplete='password'
+            autoComplete='new-password'
+            minLength={PASSWORD_MIN_LENGTH}
+            aria-describedby='password-hint'
             defaultValue={signUpDefaultValues.password}
           />
+          <p id='password-hint' className='text-sm text-muted-foreground'>
+            At least {PASSWORD_MIN_LENGTH} characters. A few unrelated words
+            work well.
+          </p>
         </div>
         <div>
           <Label htmlFor='confirmPassword'>Confirm Password</Label>
@@ -73,7 +80,7 @@ const SignUpForm = () => {
             name='confirmPassword'
             type='password'
             required
-            autoComplete='confirmPassword'
+            autoComplete='new-password'
             defaultValue={signUpDefaultValues.confirmPassword}
           />
         </div>

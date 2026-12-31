@@ -36,10 +36,6 @@ describe('constants', () => {
     expect(constants.DEFAULT_PAYMENT_METHOD).toBe('PayPal');
     expect(constants.USER_ROLES).toEqual(['user', 'admin']);
     expect(constants.SENDER_EMAIL).toBe('onboarding@resend.dev');
-    expect(constants.signInDefaultValues).toEqual({
-      email: 'admin@example.com',
-      password: '123456',
-    });
     expect(constants.signUpDefaultValues).toEqual({
       name: '',
       email: '',

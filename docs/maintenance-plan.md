@@ -15,12 +15,12 @@ Checked 2026-12-24, with the build fix and CI in place.
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm run test:coverage`) | 229 pass, 3 skipped (they need PayPal sandbox keys) |
-| Coverage of the files it measures | 99.1% lines and statements, 98.6% branches, 97.4% functions. Minimums: 98 / 98 / 90 / 95 |
+| Unit tests (`npm run test:coverage`) | 287 pass, 3 skipped (they need PayPal sandbox keys) |
+| Coverage of the files it measures | 99.1% lines and statements, 98.7% branches, 97.7% functions. Minimums: 98 / 98 / 90 / 95 |
 | Lint (`npm run lint`) | clean |
 | Types (`npm run typecheck`) | clean |
 | Build (`npm run build`) | works, without a database |
-| Packages (`npm audit`) | clean |
+| Packages (`npm audit`) | nothing high or critical. Since 2026-12-31 a few low and moderate ones, mostly in the test and email tools: they need `glob` and `minimatch` updated under `overrides` |
 | CI (`.github/workflows/ci.yml`) | lint, types, unit tests, build and `npm audit`, on every push. CodeQL on pull requests, `main` and weekly |
 | Browser and real-database tests | none |
 
@@ -65,7 +65,7 @@ In priority order, except that turning deployments back on (task 1) waits for th
 | 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | builds; turning deployments on is left |
 | 2 | [Add CI](#2-add-ci) | done, but for the ruleset on `main` |
 | 3 | [First package run](#3-first-package-run) | done |
-| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; first three areas done, the rest to do |
+| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; first four areas done, the rest to do. The limit on sign-in attempts also needs [a rule in Vercel](runbook.md#limit-sign-in-attempts) |
 | 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | to do |
 | 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | five fixed with task 4; orders and stock next |
 | 7 | [Test the important functionality](#7-test-the-important-functionality) | to do, with tasks 4 to 6 |
@@ -137,10 +137,10 @@ tests pass, and fail without the change:
 | Who may do what (**done**, in `access.test.ts` and `auth-guard.test.ts`) | For **every** exported server action and route: a guest, a shopper, another shopper and an admin each get exactly what the [specification](specification.md#security) says. Make the list from the code, so a new action without a test fails |
 | Prices and quantities (**done**, in `cart.actions.test.ts` and `order.actions.test.ts`) | An order's names, prices and totals come from the database whatever the browser sends. Quantities are whole, above zero and within stock |
 | Payments (**done**, in `order.actions.test.ts`, `stripe.test.ts` and `stripe-webhook.test.ts`) | An order is marked paid only for a completed payment, for that order, of the right amount and currency, once |
-| Accounts and sessions | Rules for passwords, limits on guessing them, and what ends a session: signing out, a changed role, a deleted account |
+| Accounts and sessions (**done**, in `auth.test.ts`, `sessions.test.ts`, `password.test.ts`, `sign-in-limit.test.ts` and `utils.test.ts`) | Rules for passwords, limits on guessing them, and what ends a session: signing out, a changed role, a deleted account |
 | Data sent to the browser | Each action and page returns only the fields it needs, and unexpected errors only a general message |
 | Uploads | Who may upload, what, and how much |
-| Browser protections | Security headers, cookie settings, and where sign-in may lead |
+| Browser protections | Security headers and cookie settings. Where sign-in may lead is **done**, in `utils.test.ts` |
 | Input | Lengths and ranges for every field that is stored |
 
 Then finish the parts that aren't code: secrets, settings and decisions, in
@@ -367,4 +367,3 @@ When one is decided, move the answer to the document it belongs to.
 | 8 | Accessibility standard, and how old a browser must work? | WCAG 2.2 AA | NFR-32, NFR-33 |
 | 9 | How long are accounts and orders kept, and how does a shopper get or delete theirs? | | a release |
 | 10 | The home page promises a 30-day money back guarantee and 24/7 support, which nothing in the shop handles. Keep them? | | a release |
-| 11 | Limits on guessing passwords need somewhere to count: a shared store such as Upstash, or Vercel's firewall? | Vercel's firewall, if the plan has it | task 4, accounts and sessions |

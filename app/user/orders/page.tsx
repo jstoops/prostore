@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import { getMyOrders } from '@/lib/actions/order.actions';
+import { requireSignIn } from '@/lib/auth-guard';
 import { formatCurrency, formatDateTime, formatId } from '@/lib/utils';
 import Link from 'next/link';
 import {
@@ -20,6 +21,8 @@ const OrdersPage = async (props: {
   searchParams: Promise<{ page: string }>;
 }) => {
   const { page } = await props.searchParams;
+
+  await requireSignIn('/user/orders');
 
   const orders = await getMyOrders({
     page: Number(page) || 1,

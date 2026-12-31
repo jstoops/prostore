@@ -103,8 +103,8 @@ SELECT "productId", "userId", count(*) FROM "Review" GROUP BY 1, 2 HAVING count(
 `npx ts-node -O '{"module":"commonjs","moduleResolution":"node"}' db/seed.ts`
 
 It **deletes every product and user first, and with them every order, cart and review**, without
-asking. Check which database `DATABASE_URL` in `.env` is before running it. The sample accounts are
-for development only.
+asking. Check which database `DATABASE_URL` in `.env` is before running it. It prints new passwords for the two
+sample accounts, which are for development only. They aren't kept anywhere else.
 
 ### Make someone an admin
 
@@ -114,7 +114,7 @@ An admin does it: Admin, Users, Edit, Role. For the first admin of a new databas
 UPDATE "User" SET role = 'admin' WHERE email = '<their email>';
 ```
 
-They sign out and in again. Log it, without the email.
+It works at once. Log it, without the email.
 
 ### Set up Stripe's webhook
 
@@ -126,6 +126,20 @@ They sign out and in again. Log it, without the email.
 
 In development, `stripe listen --forward-to localhost:3000/api/webhooks/stripe` prints a secret of
 its own.
+
+### Limit sign-in attempts
+
+**When:** a new site, before anyone uses it. **Without this rule nothing is limited,** and Vercel's log says
+`Sign-in limit: not-found` at each attempt. †
+
+1. In Vercel, open the project, Firewall, Configure, New Rule. Name it `Sign-in attempts`.
+2. If: `@vercel/firewall`, with the rate limit ID `sign-in`, exactly.
+3. Then: Rate Limit, fixed window, **20 requests in 10 minutes**, counted by IP, and answer with the default (429).
+4. Save, and **publish** the change.
+5. Check it: sign in 21 times with a wrong password. The form then says "Too many attempts".
+
+The one rule counts twice: each network address, and each account. If the site has deployment protection, also turn on
+Protection Bypass for Automation, or the shop can't ask the firewall (`no answer from the firewall` in the log).
 
 ### Change a secret
 
@@ -142,9 +156,16 @@ its own.
 Set the new value in Vercel, **redeploy**, check the site, then revoke the old one. Log it without the
 value.
 
-### Sign everyone out
+### Sign people out
 
-Change `AUTH_SECRET` and redeploy.
+**When:** someone may have used an account that isn't theirs. It works at once, without a deployment.
+
+```sql
+DELETE FROM "Session" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<their email>');
+```
+
+Without the `WHERE`, it signs everyone out. If `AUTH_SECRET` may have leaked, [change it](#change-a-secret) instead: that
+signs everyone out as well.
 
 ### Refund an order
 
@@ -171,6 +192,11 @@ See [Regular maintenance](maintenance-plan.md#regular-maintenance) in the plan.
 
 In production the page shows only a **digest** number. Search for it in Vercel's Logs. Known causes: an
 order or page number in the address that isn't valid (F-14), or the database can't be reached.
+
+### Someone can't sign in: "Too many attempts"
+
+There were too many attempts from their network, or to their account, perhaps by someone else. It ends by itself in 10
+minutes. If it keeps happening, look at who is asking under Firewall in Vercel, and block them there.
 
 ### A Stripe order stays unpaid
 

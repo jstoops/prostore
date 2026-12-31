@@ -10,6 +10,7 @@ import {
   formatNumberWithDecimal,
   formUrlQuery,
   round2,
+  safeCallbackUrl,
 } from '@/lib/utils';
 
 describe('cn', () => {
@@ -188,5 +189,26 @@ describe('formUrlQuery', () => {
     const parsed = new URL(url, 'http://localhost');
     expect(parsed.searchParams.get('category')).toBe('Shirts');
     expect(parsed.searchParams.get('q')).toBe('shirt');
+  });
+});
+
+describe('safeCallbackUrl', () => {
+  it.each([
+    ['/order/1?x=2', '/order/1?x=2'],
+    ['https://shop.example/user/orders?page=2', '/user/orders?page=2'],
+    ['https://evil.example', '/'],
+    ['//evil.example/login', '/login'],
+    ['\\\\evil.example', '/'],
+    ['/\t/evil.example', '/'],
+    ['https://shop.example//evil.example', '/evil.example'],
+    ['https://shop.example/\\evil.example', '/evil.example'],
+    ['javascript:alert(1)', '/'],
+    ['data:text/html,x', '/'],
+    ['http://', '/'],
+    ['', '/'],
+    [undefined, '/'],
+    [['https://evil.example', '/x'], '/'],
+  ])('makes %j a page of this site', (url, expected) => {
+    expect(safeCallbackUrl(url)).toBe(expected);
   });
 });

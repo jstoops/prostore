@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import { auth } from '@/auth';
+import { requireSignIn } from '@/lib/auth-guard';
 import { SessionProvider } from 'next-auth/react';
 import ProfileForm from './profile-form';
 
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
 };
 
 const Profile = async () => {
+  await requireSignIn('/user/profile');
   const session = await auth();
 
   return (

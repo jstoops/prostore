@@ -11,6 +11,7 @@ import Image from 'next/image';
 import { APP_NAME } from '@/lib/constants';
 import { auth } from '@/auth';
 import { redirect } from 'next/navigation';
+import { safeCallbackUrl } from '@/lib/utils';
 import SignUpForm from './sign-up-form';
 
 export const metadata: Metadata = {
@@ -18,14 +19,14 @@ export const metadata: Metadata = {
 };
 
 const SignUpPage = async (props: {
-  searchParams: Promise<{ callbackUrl: string }>;
+  searchParams: Promise<{ callbackUrl?: string | string[] }>;
 }) => {
   const { callbackUrl } = await props.searchParams;
 
   const session = await auth();
 
   if (session) {
-    return redirect(callbackUrl || '/');
+    return redirect(safeCallbackUrl(callbackUrl));
   }
 
   return (

@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { auth } from '@/auth';
+import { requireSignIn } from '@/lib/auth-guard';
 import { getUserById } from '@/lib/users';
 import CheckoutSteps from '@/components/shared/checkout-steps';
 import PaymentMethodForm from './payment-method-form';
@@ -9,10 +9,7 @@ export const metadata: Metadata = {
 };
 
 const PaymentMethodPage = async () => {
-  const session = await auth();
-  const userId = session?.user?.id;
-
-  if (!userId) throw new Error('User not found');
+  const userId = await requireSignIn('/payment-method');
 
   const user = await getUserById(userId);
 

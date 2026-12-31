@@ -12,20 +12,21 @@ import { APP_NAME } from '@/lib/constants';
 import CredentialsSignInForm from './credentials-signin-form';
 import { auth } from '@/auth';
 import { redirect } from 'next/navigation';
+import { safeCallbackUrl } from '@/lib/utils';
 
 export const metadata: Metadata = {
   title: 'Sign In',
 };
 
 const SignInPage = async (props: {
-  searchParams: Promise<{ callbackUrl: string }>;
+  searchParams: Promise<{ callbackUrl?: string | string[] }>;
 }) => {
   const { callbackUrl } = await props.searchParams;
 
   const session = await auth();
 
   if (session) {
-    return redirect(callbackUrl || '/');
+    return redirect(safeCallbackUrl(callbackUrl));
   }
 
   return (

@@ -252,19 +252,26 @@ sequenceDiagram
   Form->>Action: server action
   Action->>Action: check with Zod
   Action->>Auth: signIn
+  Auth->>Auth: ask Vercel's firewall: too many attempts?
   Auth->>DB: find the user by email
   DB-->>Auth: user, with the password's hash
   Auth->>Auth: compare with bcrypt
   alt wrong email or password
     Auth-->>Form: Invalid email or password
   else right
+    Auth->>DB: start a session
     Auth->>DB: give the guest's cart to the user
     Auth-->>User: session cookie, back to the page
   end
 ```
 
 The session is an encrypted token (JWT) in a cookie that scripts can't read. It holds the user's id,
-name and role, and lasts 30 days. The guest's cart is found by the `sessionCartId` cookie, and
+name and role. Each sign-in also has a row in the `Session` table, which lasts 30 days, and every request looks it up
+together with the user's role ([`lib/sessions.ts`](../lib/sessions.ts)). The session ends at once when the row does: by
+signing out, or when the account is deleted. The middleware doesn't use the database, so it only sees that there's a
+cookie. Pages for signed-in users check again with `requireSignIn`.
+
+The guest's cart is found by the `sessionCartId` cookie, and
 replaces the one the account had. Signing out deletes the cart.
 
 ### Paying
@@ -359,7 +366,7 @@ flowchart TB
 **Limits of this setup:**
 
 - **Nothing is remembered between requests in memory,** since each may run in another function. A limit
-  on requests needs a shared store, or Vercel's firewall.
+  on requests needs a shared store, or Vercel's firewall, which counts attempts to sign in (DD-22).
 - **Work after the answer may be cut off.** Wait for it, or use Next.js's `after()`.
 - **Each part is needed.** If Vercel or Neon is down, so is the shop. If PayPal or Stripe is down,
   shoppers can still order and choose another way to pay.
@@ -379,7 +386,7 @@ wrote the reason down, and it isn't guessed here.
 | DD-01 | Original | Next.js with server components and server actions, in place of a separate API | Not recorded | One app to build and host. Every action is a public address | In use |
 | DD-02 | Original | PostgreSQL on Neon, with Prisma | Not recorded | The schema and types come from one file. Tests need a stand-in, or DD-14 | In use |
 | DD-03 | Original | NextAuth 5 with email and password | "Easy to add magic link and Google" ([README](../README.md)) | It's a beta, so its version is chosen with care | In use |
-| DD-04 | Original | Sessions are JWTs in a cookie, for 30 days | Not recorded | No database read for each request | In use |
+| DD-04 | Original | Sessions are JWTs in a cookie, for 30 days | Not recorded | No database read for each request | Replaced by DD-20 |
 | DD-05 | 2025-02-18 | The middleware's part of sign-in is in its own file, `auth.config.ts` | To keep the edge function small enough for Vercel (commit `cb4d2ed`) | It can't use Prisma or bcrypt | In use |
 | DD-06 | Original | The cart is in the database, found by a cookie for guests | Not recorded | A cart follows a guest who signs in | In use |
 | DD-07 | Original | Zod schemas check input in the form and again on the server, and make the types | "Type-safe" ([README](../README.md)) | One definition for both | In use |
@@ -395,3 +402,6 @@ wrote the reason down, and it isn't guessed here.
 | DD-17 | 2026-12-24 | Actions check the caller themselves, and read the role from the database. Functions that aren't for the browser are outside `lib/actions` | The browser can call any action, whatever the pages show | One more small query for admins. A changed role works at once, though the menu shows it only after signing in again | In use |
 | DD-18 | 2026-12-25 | The browser sends only a product's id to the cart. The rest comes from the database, and is read again when the order is placed. If that changes the price or quantity, the shopper sees the new cart before ordering | The database is the only source for money, and nobody should pay an amount they weren't shown | One more query for each order. Placing an order can send the shopper back to the cart | In use |
 | DD-19 | 2026-12-25 | An order has one payment at a time, whose id is kept on it, and is marked paid only by a completed payment of its exact total in US dollars. The webhook answers 200 to a charge it can't use, and logs it | A shopper shouldn't pay twice, and Stripe repeats an event that it gets an error for | Someone must look at the log for payments that weren't used, and refund them | In use |
+| DD-20 | 2026-12-31 | Sessions are still JWTs in a cookie, but each has a row in the `Session` table that every request looks up | A cookie alone can't be taken back: signing out, deleting an account or changing a role must work at once | One small query for each request. Sessions from before must sign in again | In use |
+| DD-21 | 2026-12-31 | New passwords have at least 15 characters, no rules about kinds of characters, and are refused when they're easy to guess, by a check in the shop itself | NIST SP 800-63B-4. A list of leaked passwords would mean asking an outside service | Leaked passwords that aren't also simple are accepted. Older accounts keep theirs | In use |
+| DD-22 | 2026-12-31 | Vercel's firewall counts attempts to sign in, by network address and by account. The code asks it before checking a password | It needs no other service. A rule on the page's address alone would miss the other ways to sign in | Someone can keep an account from signing in for 10 minutes at a time. Counts are kept for each of Vercel's regions. If the firewall doesn't answer, people can still sign in | In use, once [the rule](runbook.md#limit-sign-in-attempts) is made |

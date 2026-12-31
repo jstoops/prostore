@@ -67,8 +67,8 @@ function formData(entries: Record<string, string>) {
 const credentials = {
   name: 'Jane Doe',
   email: 'jane@example.com',
-  password: 'secret1',
-  confirmPassword: 'secret1',
+  password: 'purple kettle walks north',
+  confirmPassword: 'purple kettle walks north',
 };
 
 describe('sign in and sign up', () => {
@@ -106,6 +106,23 @@ describe('sign in and sign up', () => {
     ).resolves.toEqual({ success: false, message: 'Invalid email or password' });
   });
 
+  it('says when there were too many attempts', async () => {
+    (signIn as jest.Mock).mockRejectedValue(
+      Object.assign(new Error('CredentialsSignin'), { code: 'too_many' })
+    );
+
+    await expect(
+      signInWithCredentials(null, formData({ email: 'a@example.com', password: 'x' }))
+    ).resolves.toEqual({
+      success: false,
+      message: 'Too many attempts. Please try again in 10 minutes',
+    });
+    await expect(signUpUser(null, formData(credentials))).resolves.toEqual({
+      success: false,
+      message: 'Your account is ready. Please sign in to it in 10 minutes',
+    });
+  });
+
   it('re-throws Next.js redirects from sign in and sign up', async () => {
     const redirectError = new Error('NEXT_REDIRECT');
     (isRedirectError as unknown as jest.Mock).mockReturnValue(true);
@@ -128,14 +145,14 @@ describe('sign in and sign up', () => {
     });
 
     const created = (prisma.user.create as jest.Mock).mock.calls[0][0].data;
-    expect(hashSync).toHaveBeenCalledWith('secret1', 10);
+    expect(hashSync).toHaveBeenCalledWith('purple kettle walks north', 10);
     expect(created.name).toBe('Jane Doe');
     expect(created.email).toBe('jane@example.com');
-    expect(created.password).toBe('hashed:secret1');
+    expect(created.password).toBe('hashed:purple kettle walks north');
     expect(created.confirmPassword).toBeUndefined();
     expect(signIn).toHaveBeenCalledWith('credentials', {
       email: 'jane@example.com',
-      password: 'secret1',
+      password: 'purple kettle walks north',
     });
   });
 
