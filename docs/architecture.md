@@ -356,8 +356,7 @@ flowchart TB
   stripe -- "webhook" --> fn
 ```
 
-- **Vercel** builds and deploys each push to `main`. This is turned off for now, in `vercel.json`: see
-  [task 1](maintenance-plan.md#1-make-main-build-and-deploy).
+- **Vercel** builds and deploys each push to `main`. Other branches get a preview of their own.
 - **Neon** is reached over WebSockets, because functions start and stop often. A plain PostgreSQL can't be
   used without changing `db/prisma.ts`.
 - **In development,** `next dev` runs everything on port 3000. It still needs a Neon database. Stripe
@@ -398,7 +397,7 @@ wrote the reason down, and it isn't guessed here.
 | DD-13 | 2026-10-05 | A patched copy of `braces` in `vendor/` | No fixed version existed ([#2](https://github.com/jstoops/prostore/pull/2)) | To remove when there is one | In use |
 | DD-14 | | Choose the database connection by a setting, to test with a plain PostgreSQL | No query is tested today | See [task 5](maintenance-plan.md#5-test-against-a-real-postgresql) | Suggested |
 | DD-15 | 2026-12-24 | The shop's pages are always made for each request (`force-dynamic` in the shop's layout) | They show the session, so they already were. The build tried them first, and needed the database | The build and CI need no database | In use |
-| DD-16 | 2026-12-24 | Nothing deploys from Git until the build and the security fixes are done | A failing Vercel check on every pull request ([#3](https://github.com/jstoops/prostore/pull/3)) | To turn back on by hand, in `vercel.json` | In use |
+| DD-16 | 2026-12-24 | Nothing deploys from Git until the build and the security fixes are done | A failing Vercel check on every pull request ([#3](https://github.com/jstoops/prostore/pull/3)) | Turned back on 2026-12-31, when both were done | Ended |
 | DD-17 | 2026-12-24 | Actions check the caller themselves, and read the role from the database. Functions that aren't for the browser are outside `lib/actions` | The browser can call any action, whatever the pages show | One more small query for admins. A changed role works at once, though the menu shows it only after signing in again | In use |
 | DD-18 | 2026-12-25 | The browser sends only a product's id to the cart. The rest comes from the database, and is read again when the order is placed. If that changes the price or quantity, the shopper sees the new cart before ordering | The database is the only source for money, and nobody should pay an amount they weren't shown | One more query for each order. Placing an order can send the shopper back to the cart | In use |
 | DD-19 | 2026-12-25 | An order has one payment at a time, whose id is kept on it, and is marked paid only by a completed payment of its exact total in US dollars. The webhook answers 200 to a charge it can't use, and logs it | A shopper shouldn't pay twice, and Stripe repeats an event that it gets an error for | Someone must look at the log for payments that weren't used, and refund them | In use |
