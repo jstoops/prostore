@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { UserError } from './errors';
 import { prisma } from '@/db/prisma';
 import { sendPurchaseReceipt } from '@/email';
 import { PaymentResult, ShippingAddress } from '@/types';
 
 // A payment that this order can't take. Trying again won't help
-export class PaymentError extends Error {}
+export class PaymentError extends UserError {}
 
 // Not a server action, so that the browser can't call it. Whoever calls it
 // checks that the payment was completed. This checks that it's for the whole
@@ -87,7 +88,7 @@ export async function updateOrderToPaid({
     },
   });
 
-  if (!updatedOrder) throw new Error('Order not found');
+  if (!updatedOrder) throw new UserError('Order not found');
 
   sendPurchaseReceipt({
     order: {

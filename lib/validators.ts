@@ -1,31 +1,53 @@
 import { z } from 'zod';
 import { formatNumberWithDecimal } from './utils';
-import { PAYMENT_METHODS } from './constants';
+import { PAYMENT_METHODS, USER_ROLES } from './constants';
+import { isShopImage, MAX_IMAGES } from './images';
 import {
   isEasyPassword,
   PASSWORD_MAX_BYTES,
   PASSWORD_MIN_LENGTH,
 } from './password';
 
+// Text that is stored, with a limit on its length
+const text = (label: string, min: number, max: number) =>
+  z
+    .string()
+    .min(min, `${label} must be at least ${min} characters`)
+    .max(max, `${label} must be at most ${max} characters`);
+
 const currency = z
   .string()
   .refine(
     (value) => /^\d+(\.\d{2})?$/.test(formatNumberWithDecimal(Number(value))),
     'Price must have exactly two decimal places'
-  );
+  )
+  // What the database can hold
+  .refine((value) => !(Number(value) >= 10 ** 10), 'Price is too high');
+
+const picture = z
+  .string()
+  .max(500, 'Image address is too long')
+  .refine(isShopImage, 'Image must be uploaded to the shop');
 
 // Schema for inserting products
 export const insertProductSchema = z.object({
-  name: z.string().min(3, 'Name must be at least 3 characters'),
-  slug: z.string().min(3, 'Slug must be at least 3 characters'),
-  category: z.string().min(3, 'Category must be at least 3 characters'),
-  brand: z.string().min(3, 'Brand must be at least 3 characters'),
-  description: z.string().min(3, 'Description must be at least 3 characters'),
+  name: text('Name', 3, 200),
+  slug: text('Slug', 3, 200),
+  category: text('Category', 3, 100),
+  brand: text('Brand', 3, 100),
+  description: text('Description', 3, 5000),
   // <number> is the type the forms give it, which would be unknown otherwise
-  stock: z.coerce.number<number>(),
-  images: z.array(z.string()).min(1, 'Product must have at least one image'),
+  stock: z.coerce
+    .number<number>()
+    .int('Stock must be a whole number')
+    .min(0, "Stock can't be below 0")
+    .max(1_000_000, 'Stock is too high'),
+  images: z
+    .array(picture)
+    .min(1, 'Product must have at least one image')
+    .max(MAX_IMAGES, `Product can have at most ${MAX_IMAGES} images`),
   isFeatured: z.boolean(),
-  banner: z.string().nullable(),
+  banner: picture.nullable(),
   price: currency,
 });
 
@@ -37,15 +59,18 @@ export const updateProductSchema = insertProductSchema.extend({
 // Schema for signing users in. The rules for new passwords aren't here, since
 // older accounts may have been made with other ones
 export const signInFormSchema = z.object({
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(1, 'Password is required'),
+  email: z.string().max(254, 'Email is too long').email('Invalid email address'),
+  password: z
+    .string()
+    .min(1, 'Password is required')
+    .max(1000, 'Password is too long'),
 });
 
 // Schema for signing up a user
 export const signUpFormSchema = z
   .object({
-    name: z.string().min(3, 'Name must be at least 3 characters'),
-    email: z.string().email('Invalid email address'),
+    name: text('Name', 3, 100),
+    email: z.string().max(254, 'Email is too long').email('Invalid email address'),
     password: z
       .string()
       .min(
@@ -57,7 +82,7 @@ export const signUpFormSchema = z
           new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES,
         'Password is too long'
       ),
-    confirmPassword: z.string(),
+    confirmPassword: z.string().max(1000, 'Password is too long'),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords don't match",
@@ -96,13 +121,13 @@ export const insertCartSchema = z.object({
 
 // Schema for the shipping address
 export const shippingAddressSchema = z.object({
-  fullName: z.string().min(3, 'Name must be at least 3 characters'),
-  streetAddress: z.string().min(3, 'Address must be at least 3 characters'),
-  city: z.string().min(3, 'City must be at least 3 characters'),
-  postalCode: z.string().min(3, 'Postal code must be at least 3 characters'),
-  country: z.string().min(3, 'Country must be at least 3 characters'),
-  lat: z.number().optional(),
-  lng: z.number().optional(),
+  fullName: text('Name', 3, 100),
+  streetAddress: text('Address', 3, 200),
+  city: text('City', 3, 100),
+  postalCode: text('Postal code', 3, 20),
+  country: text('Country', 3, 100),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
 });
 
 // Schema for payment method
@@ -148,20 +173,22 @@ export const paymentResultSchema = z.object({
 
 // Schema for updating the user profile
 export const updateProfileSchema = z.object({
-  name: z.string().min(3, 'Name must be at least 3 characters'),
-  email: z.string().min(3, 'Email must be at least 3 characters'),
+  name: text('Name', 3, 100),
+  email: text('Email', 3, 254),
 });
 
 // Schema to update users
 export const updateUserSchema = updateProfileSchema.extend({
   id: z.string().min(1, 'ID is required'),
-  role: z.string().min(1, 'Role is required'),
+  role: z
+    .string()
+    .refine((role) => USER_ROLES.includes(role), 'Invalid role'),
 });
 
 // Schema to insert reviews
 export const insertReviewSchema = z.object({
-  title: z.string().min(3, 'Title must be at least 3 characters'),
-  description: z.string().min(3, 'Description must be at least 3 characters'),
+  title: text('Title', 3, 100),
+  description: text('Description', 3, 2000),
   productId: z.string().min(1, 'Product is required'),
   userId: z.string().min(1, 'User is required'),
   rating: z.coerce

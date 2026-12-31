@@ -173,7 +173,7 @@ describe('product mutations', () => {
     (prisma.product.delete as jest.Mock).mockRejectedValue(new Error('still referenced'));
     await expect(deleteProduct('prod-1')).resolves.toEqual({
       success: false,
-      message: 'still referenced',
+      message: 'Something went wrong. Please try again',
     });
   });
 

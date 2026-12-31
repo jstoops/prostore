@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { authConfig } from '@/auth.config';
 
-function requestFor(pathname: string, sessionCartId?: string) {
+function requestFor(pathname: string, sessionCartId?: string, protocol = 'https:') {
   return {
-    nextUrl: { pathname },
+    nextUrl: { pathname, protocol },
     url: `http://localhost:3000${pathname}`,
     headers: new Headers(),
     cookies: {
@@ -86,5 +86,20 @@ describe('authConfig.authorized', () => {
 
     expect(response).toBeInstanceOf(NextResponse);
     expect((response as NextResponse).cookies.get('sessionCartId')?.value).toBeTruthy();
+  });
+
+  // Browsers refuse a secure cookie over http, except on localhost
+  it.each([
+    ['https:', true],
+    ['http:', false],
+  ])('keeps the cart cookie from scripts and other sites over %s', (protocol, secure) => {
+    const response = authorized({
+      request: requestFor('/', undefined, protocol),
+      auth: null,
+    }) as NextResponse;
+
+    const cookie = response.cookies.get('sessionCartId');
+    expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'lax', path: '/' });
+    expect(Boolean(cookie?.secure)).toBe(secure);
   });
 });

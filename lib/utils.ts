@@ -1,6 +1,8 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import qs from 'query-string';
+import { UserError } from './errors';
+import { PAGE_SIZE } from './constants';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -33,10 +35,11 @@ export function formatNumberWithDecimal(num: number): string {
   return decimal ? `${int}.${decimal.padEnd(2, '0')}` : `${int}.00`;
 }
 
-//Format errors
+// The message to show for an error. One that isn't meant for the user is
+// logged, and gets a general message
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function formatError(error: any) {
-  if (error.name === 'ZodError') {
+  if (error?.name === 'ZodError') {
     // Handle Zod error
     const fieldErrors = error.issues.map(
       (issue: { message: string }) => issue.message
@@ -44,18 +47,28 @@ export function formatError(error: any) {
 
     return fieldErrors.join('. ');
   } else if (
-    error.name === 'PrismaClientKnownRequestError' &&
+    error?.name === 'PrismaClientKnownRequestError' &&
     error.code === 'P2002'
   ) {
     // Handle Prisma error
     const field = error.meta?.target ? error.meta.target[0] : 'Field';
     return `${field.charAt(0).toUpperCase() + field.slice(1)} already exists`;
+  } else if (error instanceof UserError) {
+    return error.message;
   } else {
-    // Handle other errors
-    return typeof error.message === 'string'
-      ? error.message
-      : JSON.stringify(error.message);
+    console.error('Unexpected error:', error);
+    return 'Something went wrong. Please try again';
   }
+}
+
+// Which rows of a list to read. Both numbers may come from the browser
+export function pageRange(page: number, limit: number) {
+  const take =
+    Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : PAGE_SIZE;
+  const current =
+    Number.isInteger(page) && page >= 1 && page <= 100_000 ? page : 1;
+
+  return { take, skip: (current - 1) * take };
 }
 
 // Round number to 2 decimal places

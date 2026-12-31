@@ -131,7 +131,14 @@ describe('review queries', () => {
     await expect(getReviews({ productId: 'prod-1' })).resolves.toEqual({ data: reviews });
     expect(prisma.review.findMany).toHaveBeenCalledWith({
       where: { productId: 'prod-1' },
-      include: { user: { select: { name: true } } },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        rating: true,
+        createdAt: true,
+        user: { select: { name: true } },
+      },
       orderBy: { createdAt: 'desc' },
     });
   });
@@ -145,6 +152,7 @@ describe('review queries', () => {
     });
     expect(prisma.review.findFirst).toHaveBeenCalledWith({
       where: { productId: 'prod-1', userId: 'user-1' },
+      select: { title: true, description: true, rating: true },
     });
 
     (auth as jest.Mock).mockResolvedValue(null);

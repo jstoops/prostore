@@ -191,7 +191,7 @@ See [Regular maintenance](maintenance-plan.md#regular-maintenance) in the plan.
 ### A page says that something went wrong
 
 In production the page shows only a **digest** number. Search for it in Vercel's Logs. Known causes: an
-order or page number in the address that isn't valid (F-14), or the database can't be reached.
+order number in the address that isn't valid (F-14), or the database can't be reached.
 
 ### Someone can't sign in: "Too many attempts"
 
@@ -217,6 +217,15 @@ paid: it's pending, for another amount, or the order was paid already. Look the 
 pays again, and refund it if it isn't needed (F-30). Errors with `invalid_client`: the id and secret aren't from the same app,
 or `PAYPAL_API_URL` is for the other environment.
 
+### Something from another site doesn't load
+
+The browser's console says `Content Security Policy`, with the address that was blocked, for example after PayPal or Stripe
+starts to use another host. Check the host in their documentation, and add it to `lib/security-headers.ts`.
+
+### "Something went wrong. Please try again"
+
+The shop didn't expect this error, and doesn't show its details. They're in Vercel's Logs, after `Unexpected error:`.
+
 ### No receipt arrives
 
 Look in Resend's log. With `onboarding@resend.dev`, Resend only sends to the account's own address:
@@ -224,7 +233,7 @@ verify a domain and set `SENDER_EMAIL`. If Resend has no record of it, see F-08.
 
 ### A picture doesn't show
 
-Next.js only shows pictures from hosts in `next.config.ts`, now `utfs.io`. If UploadThing gives an address on
+Only pictures from the hosts in `lib/images.ts`, now `utfs.io`, can be saved and shown. If UploadThing gives an address on
 another host, add it there. A carousel product without a banner shows no picture: add one.
 
 ### A product's stock is below zero
