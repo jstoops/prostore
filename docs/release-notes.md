@@ -26,10 +26,15 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 ### Security
 
 - **Pages send security headers,** among them a content policy that names the outside sites a page may use.
+  ([#15](https://github.com/jstoops/prostore/pull/15))
 - **The cart's cookie** can't be read by scripts, and is sent only over HTTPS on the live site.
+  ([#15](https://github.com/jstoops/prostore/pull/15))
 - **The browser gets only the data that a page needs.** Unexpected errors show a general message, with the details in the log.
+  ([#15](https://github.com/jstoops/prostore/pull/15))
 - **Everything that is stored has a limit** on its length or range, and a product's pictures must be the shop's own.
+  ([#15](https://github.com/jstoops/prostore/pull/15))
 - **Uploads** take one JPEG, PNG, WebP, AVIF or GIF picture at a time, up to 4 MB.
+  ([#15](https://github.com/jstoops/prostore/pull/15))
 - **Sessions can be ended.** Signing out, deleting an account or changing a role works at once, also for a copied cookie.
   ([#14](https://github.com/jstoops/prostore/pull/14))
 - **New passwords** need at least 15 characters, and ones that are easy to guess are refused. Older accounts keep theirs.

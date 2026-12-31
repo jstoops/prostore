@@ -19,7 +19,7 @@ Give the new session access to both repositories, `prostore` and `security-advis
 
 - **Merged:** the review and these documents (#3), the build fix, CI and CodeQL (#4), package updates (#5), Zod 4 (#6), checks of
   the caller in every server action (#7), prices and quantities (#11), payments (#12), and accounts and sessions (#14).
-- **Written, waiting for its pull request:** the last four areas of the security fixes: data sent to the browser, uploads, browser
+- **In review:** the last four areas of the security fixes (#15): data sent to the browser, uploads, browser
   protections and input.
 - **Checks:** lint, types, 341 unit tests and the build pass. `npm audit` has nothing high or critical.
 - **Nothing deploys from Git:** `vercel.json` turns it off, so the QA site has none of this yet. The [UAT script](uat-script.md)
