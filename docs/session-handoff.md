@@ -21,7 +21,8 @@ Give the new session access to both repositories, `prostore` and `security-advis
   the caller in every server action (#7), prices and quantities (#11), payments (#12), accounts and sessions (#14), and data sent to the browser, uploads, browser protections and
   input (#15). That's all the security fixes in the code.
 - **On the QA site** since 2026-12-31: all of it (`99ade41`, #16). Merging to `main` deploys again.
-- **Checks:** lint, types, 341 unit tests and the build pass. `npm audit` has nothing high or critical.
+- **Task 5 is done, on the branch:** the database tests, a CI job for them, and a fix for payments at the same moment.
+- **Checks:** lint, types, 342 unit tests, 34 database tests and the build pass. `npm audit` has nothing high or critical.
 - **The [UAT script](uat-script.md) has never been done.** It's the first test with Neon itself, and with PayPal, Stripe and uploads
   under the new content policy.
 - **The original [implementation-plan.md](implementation-plan.md) is in** (#9), as rough notes. Parts are out of date, so don't
@@ -31,16 +32,15 @@ Give the new session access to both repositories, `prostore` and `security-advis
 
 In this order, one pull request each:
 
-1. **[Tests with a real PostgreSQL](maintenance-plan.md#5-test-against-a-real-postgresql).** It needs no answers first.
-2. **The [functionality issues](maintenance-plan.md#6-fix-the-functionality-issues).** F-01 needs decision 1, F-19 decision 2 and F-04
-   decision 3.
+1. **The [functionality issues](maintenance-plan.md#6-fix-the-functionality-issues),** orders and stock first. F-01 needs decision 1,
+   F-19 decision 2 and F-04 decision 3. F-02, F-08 and F-31 need no answers.
+2. **More [tests](maintenance-plan.md#7-test-the-important-functionality),** with each fix.
 
 What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
 
 **Only the maintainer can do these:**
 
 - [A ruleset on `main`](maintenance-plan.md#2-add-ci) that requires the CI jobs. Until then, a failing check doesn't stop a merge.
-- [Try the limit on sign-in attempts](runbook.md#limit-sign-in-attempts): 21 wrong passwords.
 - Do the [UAT script](uat-script.md) on the QA site. Only that shows whether PayPal and Stripe work with the new content policy.
 - The [settings checklist](security-review.md#4-settings-outside-the-code).
 - Look at the open [code scanning alerts](https://github.com/jstoops/prostore/security/code-scanning) for `main`. A cloud session isn't
@@ -77,6 +77,7 @@ npm run typecheck
 npm test                    # all unit tests, about 5 seconds
 npm test -- cart            # one file
 npm run test:coverage       # enforces the minimums in jest.config.ts
+npm run test:db             # needs TEST_DATABASE_URL, a local database whose name ends with _test
 npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to anything
 ```
 
@@ -87,12 +88,11 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
 ## In a cloud session
 
 - **The hosted database can't be reached,** and its address must never be pasted into the chat.
-- **To run the real shop,** use the container's PostgreSQL 16. `db/prisma.ts` only speaks to Neon, so in a
-  **throwaway copy** (with its own `node_modules`, not a link) replace the adapter with a plain `new PrismaClient()`, then `npx prisma migrate deploy`, load
-  the seed, build and `npx next start`. Set `AUTH_SECRET` and `AUTH_TRUST_HOST=true`. This is how the "Seen"
-  problems in the plan were reproduced. Task 5 makes the copy unnecessary.
+- **To run the real shop or the database tests,** start the container's PostgreSQL 16 (`service postgresql start`) and make a user and
+  database. For the shop, set `DATABASE_URL`, `DATABASE_DRIVER=postgres`, `AUTH_SECRET` and `AUTH_TRUST_HOST=true`, then
+  `npx prisma migrate deploy`, load the sample data, build and `npx next start`. Set them in the shell, not in a file.
 - **PayPal, Stripe, Resend and UploadThing are blocked.** A small local server can stand in for the first two: set
-  `PAYPAL_API_URL`, and in the copy give `new Stripe` a `host`, `port` and `protocol`. To try the Stripe webhook, sign a made-up event with
+  `PAYPAL_API_URL`, and in a throwaway copy give `new Stripe` a `host`, `port` and `protocol`. To try the Stripe webhook, sign a made-up event with
   `stripe.webhooks.generateTestHeaderString`.
 - **Only `gh api` (REST) works,** not `gh pr`.
 
@@ -101,6 +101,8 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
 - They're in `tests/`, run in Node with ts-jest, and have shared data in `tests/fixtures.ts`.
 - **Everything outside is mocked** with `jest.mock`: `@/db/prisma`, `@/auth`, `next/headers`, `next/cache`, PayPal,
   Stripe and Resend. A test shows that a query was *asked for*, not that it works.
+- **`tests/db` uses a real PostgreSQL** (`npm run test:db`). Use it for queries, transactions and things that happen at the same
+  moment: `together` in `tests/db/helpers.ts` makes calls really meet.
 - `tests/mocks/query-string.js` stands in for `query-string`, which Jest can't load (it's an ES module).
 - ts-jest uses `isolatedModules`, so **tests don't check types.** CI runs `npm run typecheck` as well.
 - There's no jsdom or Testing Library yet, so no component can be tested until they're added.

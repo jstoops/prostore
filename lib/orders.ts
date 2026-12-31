@@ -65,8 +65,12 @@ export async function updateOrderToPaid({
     });
     if (count === 0) return false;
 
-    // Iterate over products and update stock
-    for (const item of order.orderitems) {
+    // Take the stock, always in the same order of products. Two payments at
+    // the same moment could otherwise each wait for the other
+    const items = order.orderitems.toSorted((a, b) =>
+      a.productId < b.productId ? -1 : 1
+    );
+    for (const item of items) {
       await tx.product.update({
         where: { id: item.productId },
         data: { stock: { increment: -item.qty } },

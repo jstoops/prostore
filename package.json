@@ -14,6 +14,7 @@
     "postinstall": "prisma generate",
     "test": "TZ=UTC jest",
     "test:watch": "TZ=UTC jest --watch",
+    "test:db": "TZ=UTC jest --config jest.db.config.mjs",
     "test:coverage": "TZ=UTC jest --coverage",
     "email": "@powershell copy .env ./node_modules/react-email; email dev --dir email --port 3001"
   },
