@@ -2,7 +2,7 @@ import Stripe from 'stripe';
 import { prisma } from '@/db/prisma';
 import { PaymentResult } from '@/types';
 
-type StripeOrder = { id: string; totalPrice: string; paymentResult: unknown };
+type StripeOrder = { id: string; totalPrice: string };
 
 // Not a server action, so that the browser can't call it.
 // Each order has one Stripe payment, however often its page is opened, so that
@@ -10,15 +10,21 @@ type StripeOrder = { id: string; totalPrice: string; paymentResult: unknown };
 export async function getStripeClientSecret(order: StripeOrder) {
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
   const amount = Math.round(Number(order.totalPrice) * 100);
-  const savedId = (order.paymentResult as PaymentResult | null)?.id;
+
+  // Pages don't get the payment, so that they can't send it to the browser
+  const saved = await prisma.order.findUnique({
+    where: { id: order.id },
+    select: { paymentResult: true },
+  });
+  const savedId = (saved?.paymentResult as PaymentResult | null)?.id;
 
   if (savedId) {
-    const saved = await findPayment(stripe, savedId);
+    const payment = await findPayment(stripe, savedId);
 
-    if (saved?.status === 'succeeded' || saved?.status === 'processing') {
+    if (payment?.status === 'succeeded' || payment?.status === 'processing') {
       return null;
     }
-    if (saved && saved.status !== 'canceled') return saved.client_secret;
+    if (payment && payment.status !== 'canceled') return payment.client_secret;
   }
 
   const payment = await stripe.paymentIntents.create(

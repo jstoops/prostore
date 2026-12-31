@@ -21,8 +21,8 @@ change touches one, its steps are what to watch.
 | On the QA site | Needed for | Steps |
 |---|---|---|
 | Its Neon database | Saving and reading everything, through Neon's own driver | 8, 11, 13, 16, 18, 20 to 23 |
-| PayPal's sandbox | Paying, and closing its window | 14, 15 |
-| Stripe's test mode, and its webhook | Paying by card, and marking the order paid | 19 |
+| PayPal's sandbox | Paying, and closing its window, with the shop's content policy | 14, 15 |
+| Stripe's test mode, and its webhook | Paying by card, with the shop's content policy, and marking the order paid | 19 |
 | UploadThing | Uploading a picture, and showing it | 7, 9 |
 | Resend | The receipt | 15 |
 | Vercel | HTTPS, resized pictures, and the settings of the site | 1, 5 |

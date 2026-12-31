@@ -1,7 +1,8 @@
 'use server';
 import { prisma } from '@/db/prisma';
+import { UserError } from '../errors';
 import { assertAdmin } from '../auth-guard';
-import { convertToPlainObject, formatError } from '../utils';
+import { convertToPlainObject, formatError, pageRange } from '../utils';
 import { LATEST_PRODUCTS_LIMIT, PAGE_SIZE } from '../constants';
 import { revalidatePath } from 'next/cache';
 import { insertProductSchema, updateProductSchema } from '../validators';
@@ -48,6 +49,8 @@ export async function getAllProducts({
   rating?: string;
   sort?: string;
 }) {
+  const range = pageRange(page, limit);
+
   // Query filter
   const queryFilter: Prisma.ProductWhereInput =
     query && query !== 'all'
@@ -98,15 +101,14 @@ export async function getAllProducts({
         : sort === 'rating'
         ? { rating: 'desc' }
         : { createdAt: 'desc' },
-    skip: (page - 1) * limit,
-    take: limit,
+    ...range,
   });
 
   const dataCount = await prisma.product.count();
 
   return {
     data,
-    totalPages: Math.ceil(dataCount / limit),
+    totalPages: Math.ceil(dataCount / range.take),
   };
 }
 
@@ -117,7 +119,7 @@ export async function deleteProduct(id: string) {
 
     const productExists = await prisma.product.findUnique({ where: { id } });
 
-    if (!productExists) throw new Error('Product not found');
+    if (!productExists) throw new UserError('Product not found');
 
     await prisma.product.delete({ where: { id } });
 
@@ -155,7 +157,7 @@ export async function updateProduct(data: z.infer<typeof updateProductSchema>) {
       where: { id: product.id },
     });
 
-    if (!productExists) throw new Error('Product not found');
+    if (!productExists) throw new UserError('Product not found');
 
     await prisma.product.update({ where: { id: product.id }, data: product });
 

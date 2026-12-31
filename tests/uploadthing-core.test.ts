@@ -16,11 +16,11 @@ jest.mock('uploadthing/server', () => ({
 }));
 
 jest.mock('uploadthing/next', () => ({
-  createUploadthing: () => () => ({
+  createUploadthing: () => (limits: unknown) => ({
     middleware(fn: () => Promise<unknown>) {
       return {
         onUploadComplete(done: (args: { metadata: { userId?: string } }) => Promise<unknown>) {
-          return { middleware: fn, onUploadComplete: done };
+          return { limits, middleware: fn, onUploadComplete: done };
         },
       };
     },
@@ -32,11 +32,23 @@ import { isAdmin } from '@/lib/auth-guard';
 import { ourFileRouter } from '@/app/api/uploadthing/core';
 
 const imageUploader = ourFileRouter.imageUploader as unknown as {
+  limits: Record<string, unknown>;
   middleware: () => Promise<{ userId?: string }>;
   onUploadComplete: (args: { metadata: { userId?: string } }) => Promise<{ uploadedBy?: string }>;
 };
 
 describe('imageUploader', () => {
+  it('takes one picture of up to 4 MB, and no SVG', () => {
+    const one = { maxFileSize: '4MB', maxFileCount: 1 };
+    expect(imageUploader.limits).toEqual({
+      'image/jpeg': one,
+      'image/png': one,
+      'image/webp': one,
+      'image/avif': one,
+      'image/gif': one,
+    });
+  });
+
   it('rejects uploads from anyone but an admin', async () => {
     (auth as jest.Mock).mockResolvedValue({ user: { id: 'user-1' } });
     (isAdmin as jest.Mock).mockResolvedValue(false);

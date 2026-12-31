@@ -4,13 +4,15 @@ import {
   signInFormSchema,
   signUpFormSchema,
   paymentMethodSchema,
+  updateProfileSchema,
   updateUserSchema,
 } from '../validators';
 import { signIn, signOut } from '@/auth';
+import { UserError } from '../errors';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { hashSync } from 'bcrypt-ts-edge';
 import { prisma } from '@/db/prisma';
-import { formatError } from '../utils';
+import { formatError, pageRange } from '../utils';
 import { ShippingAddress } from '@/types';
 import { PAGE_SIZE } from '../constants';
 import { revalidatePath } from 'next/cache';
@@ -114,7 +116,7 @@ export async function updaterUserAddress(data: ShippingAddress) {
       where: { id: userId },
     });
 
-    if (!currentUser) throw new Error('User not found');
+    if (!currentUser) throw new UserError('User not found');
 
     const address = shippingAddressSchema.parse(data);
 
@@ -140,7 +142,7 @@ export async function updateUserPaymentMethod(
       where: { id: userId },
     });
 
-    if (!currentUser) throw new Error('User not found');
+    if (!currentUser) throw new UserError('User not found');
 
     const paymentMethod = paymentMethodSchema.parse(data);
 
@@ -159,19 +161,20 @@ export async function updateUserPaymentMethod(
 export async function updateProfile(user: { name: string; email: string }) {
   try {
     const userId = await requireUserId();
+    const { name } = updateProfileSchema.pick({ name: true }).parse(user);
 
     const currentUser = await prisma.user.findUnique({
       where: { id: userId },
     });
 
-    if (!currentUser) throw new Error('User not found');
+    if (!currentUser) throw new UserError('User not found');
 
     await prisma.user.update({
       where: {
         id: currentUser.id,
       },
       data: {
-        name: user.name,
+        name,
       },
     });
 
@@ -196,6 +199,7 @@ export async function getAllUsers({
 }) {
   await assertAdmin();
 
+  const range = pageRange(page, limit);
   const queryFilter: Prisma.UserWhereInput =
     query && query !== 'all'
       ? {
@@ -210,17 +214,16 @@ export async function getAllUsers({
     where: {
       ...queryFilter,
     },
-    omit: { password: true },
+    select: { id: true, name: true, email: true, role: true },
     orderBy: { createdAt: 'desc' },
-    take: limit,
-    skip: (page - 1) * limit,
+    ...range,
   });
 
   const dataCount = await prisma.user.count();
 
   return {
     data,
-    totalPages: Math.ceil(dataCount / limit),
+    totalPages: Math.ceil(dataCount / range.take),
   };
 }
 

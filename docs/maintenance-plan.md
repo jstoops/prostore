@@ -15,8 +15,8 @@ Checked 2026-12-24, with the build fix and CI in place.
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm run test:coverage`) | 287 pass, 3 skipped (they need PayPal sandbox keys) |
-| Coverage of the files it measures | 99.1% lines and statements, 98.7% branches, 97.7% functions. Minimums: 98 / 98 / 90 / 95 |
+| Unit tests (`npm run test:coverage`) | 341 pass, 3 skipped (they need PayPal sandbox keys) |
+| Coverage of the files it measures | 99.2% lines and statements, 98.6% branches, 97.9% functions. Minimums: 98 / 98 / 90 / 95 |
 | Lint (`npm run lint`) | clean |
 | Types (`npm run typecheck`) | clean |
 | Build (`npm run build`) | works, without a database |
@@ -65,7 +65,7 @@ In priority order, except that turning deployments back on (task 1) waits for th
 | 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | builds; turning deployments on is left |
 | 2 | [Add CI](#2-add-ci) | done, but for the ruleset on `main` |
 | 3 | [First package run](#3-first-package-run) | done |
-| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; first four areas done, the rest to do. The limit on sign-in attempts also needs [a rule in Vercel](runbook.md#limit-sign-in-attempts) |
+| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; all eight areas of the code done. The parts outside the code are to do. The limit on sign-in attempts also needs [a rule in Vercel](runbook.md#limit-sign-in-attempts) |
 | 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | to do |
 | 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | five fixed with task 4; orders and stock next |
 | 7 | [Test the important functionality](#7-test-the-important-functionality) | to do, with tasks 4 to 6 |
@@ -87,7 +87,8 @@ In priority order, except that turning deployments back on (task 1) waits for th
 **Left:**
 
 - **Try it with Neon itself** on the first preview deployment: sign in and place an order.
-- **Turn Vercel's deployments back on** when the security fixes are in. `vercel.json` turns them
+- **Turn Vercel's deployments back on,** once the last security fixes are merged and
+  [the firewall rule](runbook.md#limit-sign-in-attempts) is made. `vercel.json` turns them
   off for every branch, `main` included. Remove `git.deploymentEnabled` from it to deploy again.
 
 ### 2. Add CI
@@ -138,10 +139,10 @@ tests pass, and fail without the change:
 | Prices and quantities (**done**, in `cart.actions.test.ts` and `order.actions.test.ts`) | An order's names, prices and totals come from the database whatever the browser sends. Quantities are whole, above zero and within stock |
 | Payments (**done**, in `order.actions.test.ts`, `stripe.test.ts` and `stripe-webhook.test.ts`) | An order is marked paid only for a completed payment, for that order, of the right amount and currency, once |
 | Accounts and sessions (**done**, in `auth.test.ts`, `sessions.test.ts`, `password.test.ts`, `sign-in-limit.test.ts` and `utils.test.ts`) | Rules for passwords, limits on guessing them, and what ends a session: signing out, a changed role, a deleted account |
-| Data sent to the browser | Each action and page returns only the fields it needs, and unexpected errors only a general message |
-| Uploads | Who may upload, what, and how much |
-| Browser protections | Security headers and cookie settings. Where sign-in may lead is **done**, in `utils.test.ts` |
-| Input | Lengths and ranges for every field that is stored |
+| Data sent to the browser (**done**, in the tests of each action and in `utils.test.ts`) | Each action and page returns only the fields it needs, and unexpected errors only a general message |
+| Uploads (**done**, in `uploadthing-core.test.ts` and `validators.test.ts`) | Who may upload, what, and how much |
+| Browser protections (**done**, in `security-headers.test.ts`, `auth.config.test.ts` and `utils.test.ts`) | Security headers and cookie settings, and where sign-in may lead |
+| Input (**done**, in `validators.test.ts`) | Lengths and ranges for every field that is stored |
 
 Then finish the parts that aren't code: secrets, settings and decisions, in
 [security-review.md](security-review.md). See also
@@ -185,7 +186,7 @@ PostgreSQL. "Read" means it was found in the code and still needs reproducing.
 | F-11 | Search shows 12 products and no way to see the rest | Seen, with 26 products | Add `Pagination`, and go back to page 1 when a filter changes |
 | F-12 | The number of pages ignores the filter, so a search with 3 results offers a Next page | Seen for products; the same code is in orders and users | Count with the same `where` |
 | F-13 | Product links on the order and Place Order pages go to `/product/{item.slug}` | Seen | Add the missing `$` |
-| F-14 | An order number, page number or product id that isn't valid shows an error page | Seen for `/order/abc`, `/search?page=abc` and `page=0` | 404, and page 1 |
+| F-14 | An order number or product id that isn't valid shows an error page. **Page numbers are fixed:** page 1 is shown | Seen for `/order/abc` | 404 |
 | F-15 | The same email in another letter case makes a second account | Seen | Store emails in lowercase, with a migration that lists clashes |
 | F-16 | The review form doesn't say why a title or description is refused | Seen | Add `FormMessage`, and correct `reviewFormDefaultValues` (`comment` should be `description`) |
 | F-17 | The order page runs the city and postal code together ("Town99999") | Seen | Add the space |
@@ -202,7 +203,7 @@ PostgreSQL. "Read" means it was found in the code and still needs reproducing.
 |---|---|---|---|
 | F-20 | Total Revenue and the sales chart count unpaid orders | Seen | Count paid orders only |
 | F-21 | The chart's months are in no fixed order | Read | Order by month |
-| F-22 | A product can be saved with a negative stock | Seen | `int().nonnegative()` |
+| F-22 | **Fixed** with the limits on input. A product could be saved with a negative stock | Seen | A whole number from 0 |
 | F-23 | Editing a user says it worked, and leaves the page, when it failed | Read | Stop after the error |
 | F-24 | `PAYMENT_METHODS`, `DEFAULT_PAYMENT_METHOD` and `USER_ROLES` don't reach the forms, which run in the browser, so changing them makes the forms and the server disagree | Read | Pass them from the page |
 | F-25 | **Fixed** with prices and quantities. The product page's cache was cleared for a path that doesn't exist | Read | The real path is used |

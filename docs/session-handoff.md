@@ -18,9 +18,10 @@ Give the new session access to both repositories, `prostore` and `security-advis
 ## Where it stopped (2026-12-31)
 
 - **Merged:** the review and these documents (#3), the build fix, CI and CodeQL (#4), package updates (#5), Zod 4 (#6), checks of
-  the caller in every server action (#7), prices and quantities (#11), and payments (#12).
-- **In review:** accounts and sessions (#14), the fourth of the eight areas of the security fixes.
-- **Checks:** lint, types, 287 unit tests and the build pass. `npm audit` has nothing high or critical.
+  the caller in every server action (#7), prices and quantities (#11), payments (#12), and accounts and sessions (#14).
+- **Written, waiting for its pull request:** the last four areas of the security fixes: data sent to the browser, uploads, browser
+  protections and input.
+- **Checks:** lint, types, 341 unit tests and the build pass. `npm audit` has nothing high or critical.
 - **Nothing deploys from Git:** `vercel.json` turns it off, so the QA site has none of this yet. The [UAT script](uat-script.md)
   has never been done.
 - **The original [implementation-plan.md](implementation-plan.md) is in** (#9), as rough notes. Parts are out of date, so don't
@@ -30,9 +31,9 @@ Give the new session access to both repositories, `prostore` and `security-advis
 
 In this order, one pull request each:
 
-1. **The rest of the table** (S-12 to S-15) in the [security fixes](maintenance-plan.md#4-security-review-and-fixes): data sent to the
-   browser, uploads, browser protections and input. It needs no answers first.
-2. **[Tests with a real PostgreSQL](maintenance-plan.md#5-test-against-a-real-postgresql).**
+1. **[Tests with a real PostgreSQL](maintenance-plan.md#5-test-against-a-real-postgresql).** It needs no answers first.
+2. **The [functionality issues](maintenance-plan.md#6-fix-the-functionality-issues).** F-01 needs decision 1, F-19 decision 2 and F-04
+   decision 3.
 
 What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
 
@@ -41,6 +42,8 @@ What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
 - The "Do now" list at the top of the private findings.
 - [A ruleset on `main`](maintenance-plan.md#2-add-ci) that requires the CI jobs. Until then, a failing check doesn't stop a merge.
 - [Make the firewall rule](runbook.md#limit-sign-in-attempts) that limits sign-in attempts, before the next deployment.
+- Then [turn Vercel's deployments back on](maintenance-plan.md#1-make-main-build-and-deploy), which waited for the security fixes, and do
+  the [UAT script](uat-script.md) on the QA site. Only that shows whether PayPal and Stripe work with the new content policy.
 - The [settings checklist](security-review.md#4-settings-outside-the-code).
 - Look at the open [code scanning alerts](https://github.com/jstoops/prostore/security/code-scanning) for `main`. A cloud session isn't
   allowed to read them, only whether a pull request adds new ones. The one reported on 2026-12-25 is fixed in the code of `main`
@@ -124,7 +127,9 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
 - **`z.coerce` needs its input type in forms,** as in `z.coerce.number<number>()`. Zod 4 makes it `unknown` otherwise,
   and the form doesn't compile.
 - **`overrides` pins `next`.** Change it with the dependency, or the new version isn't installed.
-- **`next.config.ts` only allows pictures from `utfs.io`.** After an UploadThing upgrade, check the address it returns.
+- **Only a `UserError` shows its message to the user** (`lib/errors.ts`). `formatError` logs any other, and gives a general one.
+- **A new outside service needs its hosts in `lib/security-headers.ts`,** or the browser blocks it.
+- **`lib/images.ts` only allows pictures from `utfs.io`.** After an UploadThing upgrade, check the address it returns.
 - **Nothing deploys from Git:** `vercel.json` turns it off until the security fixes are in (task 1).
 - **The build stops without `STRIPE_SECRET_KEY` and `RESEND_API_KEY`,** because both clients are made when their file
   loads.

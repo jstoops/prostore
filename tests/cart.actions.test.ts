@@ -110,14 +110,14 @@ describe('getMyCart', () => {
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
     });
 
-    await expect(getMyCart()).resolves.toMatchObject({
+    // Not the id in the cookie, or whose cart it is
+    await expect(getMyCart()).resolves.toEqual({
       id: 'cart-1',
       items: [cartItem()],
       itemsPrice: '59.99',
       shippingPrice: '10.00',
       taxPrice: '9.00',
       totalPrice: '78.99',
-      createdAt: '2024-01-01T00:00:00.000Z',
     });
     expect(prisma.cart.findFirst).toHaveBeenCalledWith({
       where: { userId: 'user-1' },

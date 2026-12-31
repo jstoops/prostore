@@ -16,7 +16,10 @@ export type Product = z.infer<typeof insertProductSchema> & {
   createdAt: Date;
 };
 
-export type Cart = z.infer<typeof insertCartSchema>;
+export type Cart = Omit<
+  z.infer<typeof insertCartSchema>,
+  'sessionCartId' | 'userId'
+>;
 export type CartItem = z.infer<typeof cartItemSchema>;
 export type ShippingAddress = z.infer<typeof shippingAddressSchema>;
 export type OrderItem = z.infer<typeof insertOrderItemSchema>;
@@ -32,7 +35,10 @@ export type Order = z.infer<typeof insertOrderSchema> & {
   paymentResult: PaymentResult;
 };
 export type PaymentResult = z.infer<typeof paymentResultSchema>;
-export type Review = z.infer<typeof insertReviewSchema> & {
+export type Review = Omit<
+  z.infer<typeof insertReviewSchema>,
+  'productId' | 'userId'
+> & {
   id: string;
   createdAt: Date;
   user?: { name: string };

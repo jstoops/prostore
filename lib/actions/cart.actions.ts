@@ -1,6 +1,7 @@
 'use server';
 
 import { cookies } from 'next/headers';
+import { UserError } from '../errors';
 import { CartItem } from '@/types';
 import { convertToPlainObject, formatError } from '../utils';
 import { calcPrice, toCartItem } from '../cart';
@@ -15,7 +16,7 @@ export async function addItemToCart(productId: string) {
   try {
     // Check for cart cookie
     const sessionCartId = (await cookies()).get('sessionCartId')?.value;
-    if (!sessionCartId) throw new Error('Cart session not found');
+    if (!sessionCartId) throw new UserError('Cart session not found');
 
     // Get session and user ID
     const session = await auth();
@@ -29,7 +30,7 @@ export async function addItemToCart(productId: string) {
       where: { id: productIdSchema.parse(productId) },
     });
 
-    if (!product) throw new Error('Product not found');
+    if (!product) throw new UserError('Product not found');
 
     // Check if item is already in cart
     const items = (cart?.items ?? []) as CartItem[];
@@ -37,7 +38,7 @@ export async function addItemToCart(productId: string) {
     const item = toCartItem(product, (existItem?.qty ?? 0) + 1);
 
     // Check stock
-    if (product.stock < item.qty) throw new Error('Not enough stock');
+    if (product.stock < item.qty) throw new UserError('Not enough stock');
 
     if (!cart) {
       // Create new cart object
@@ -86,7 +87,7 @@ export async function addItemToCart(productId: string) {
 export async function getMyCart() {
   // Check for cart cookie
   const sessionCartId = (await cookies()).get('sessionCartId')?.value;
-  if (!sessionCartId) throw new Error('Cart session not found');
+  if (!sessionCartId) throw new UserError('Cart session not found');
 
   // Get session and user ID
   const session = await auth();
@@ -99,9 +100,9 @@ export async function getMyCart() {
 
   if (!cart) return undefined;
 
-  // Convert decimals and returns
+  // Convert decimals. The id in the cookie stays on the server
   return convertToPlainObject({
-    ...cart,
+    id: cart.id,
     items: cart.items as CartItem[],
     itemsPrice: cart.itemsPrice.toString(),
     totalPrice: cart.totalPrice.toString(),
@@ -114,23 +115,23 @@ export async function removeItemFromCart(productId: string) {
   try {
     // Check for cart cookie
     const sessionCartId = (await cookies()).get('sessionCartId')?.value;
-    if (!sessionCartId) throw new Error('Cart session not found');
+    if (!sessionCartId) throw new UserError('Cart session not found');
 
     // Get product
     const product = await prisma.product.findFirst({
       where: { id: productIdSchema.parse(productId) },
     });
-    if (!product) throw new Error('Product not found');
+    if (!product) throw new UserError('Product not found');
 
     // get user cart
     const cart = await getMyCart();
-    if (!cart) throw new Error('Cart not found');
+    if (!cart) throw new UserError('Cart not found');
 
     // Check for item'
     const exist = (cart.items as CartItem[]).find(
       (x) => x.productId === productId
     );
-    if (!exist) throw new Error('Item not found');
+    if (!exist) throw new UserError('Item not found');
 
     // Check if only one in qty
     if (exist.qty === 1) {

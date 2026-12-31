@@ -1,4 +1,9 @@
+jest.mock('@/db/prisma', () => ({ prisma: {} }));
+jest.mock('@/email', () => ({ sendPurchaseReceipt: jest.fn() }));
+
 import { z } from 'zod';
+import { UserError } from '@/lib/errors';
+import { PaymentError } from '@/lib/orders';
 import {
   cn,
   convertToPlainObject,
@@ -9,6 +14,7 @@ import {
   formatNumber,
   formatNumberWithDecimal,
   formUrlQuery,
+  pageRange,
   round2,
   safeCallbackUrl,
 } from '@/lib/utils';
@@ -89,14 +95,37 @@ describe('formatError', () => {
     ).toBe('Field already exists');
   });
 
-  it('returns a string message for other errors', () => {
-    expect(formatError(new Error('Cart session not found'))).toBe(
-      'Cart session not found'
-    );
+  it('shows a message that is meant for the user', () => {
+    expect(formatError(new UserError('Cart session not found'))).toBe('Cart session not found');
+    expect(formatError(new PaymentError('Order is already paid'))).toBe('Order is already paid');
   });
 
-  it('stringifies a non-string message', () => {
-    expect(formatError({ message: { code: 1 } })).toBe('{"code":1}');
+  it.each([
+    ['the database', new Error('Can not reach db.internal:5432')],
+    ['another database error', { name: 'PrismaClientKnownRequestError', code: 'P2025', message: 'x' }],
+    ['something else', { message: { code: 1 } }],
+    ['nothing', undefined],
+  ])('logs an error of %s, and gives no details', (_what, error) => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    expect(formatError(error)).toBe('Something went wrong. Please try again');
+    expect(log).toHaveBeenCalledWith('Unexpected error:', error);
+    log.mockRestore();
+  });
+});
+
+describe('pageRange', () => {
+  it.each([
+    [1, 12, { take: 12, skip: 0 }],
+    [3, 100, { take: 100, skip: 200 }],
+    [2, 1_000_000, { take: 12, skip: 12 }],
+    [1, -5, { take: 12, skip: 0 }],
+    [0, 10, { take: 10, skip: 0 }],
+    [-1, 10, { take: 10, skip: 0 }],
+    [NaN, NaN, { take: 12, skip: 0 }],
+    [1.5, 10, { take: 10, skip: 0 }],
+    [1e12, 10, { take: 10, skip: 0 }],
+  ])('page %p with %p rows', (page, limit, expected) => {
+    expect(pageRange(page, limit)).toEqual(expected);
   });
 });
 

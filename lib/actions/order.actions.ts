@@ -1,7 +1,8 @@
 'use server';
 
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
-import { convertToPlainObject, formatError } from '../utils';
+import { UserError } from '../errors';
+import { convertToPlainObject, formatError, pageRange } from '../utils';
 import { auth } from '@/auth';
 import { getMyCart } from './cart.actions';
 import { calcPrice, refreshCartItems } from '../cart';
@@ -20,11 +21,11 @@ import { Prisma } from '@prisma/client';
 export async function createOrder() {
   try {
     const session = await auth();
-    if (!session) throw new Error('User is not authenticated');
+    if (!session) throw new UserError('User is not authenticated');
 
     const cart = await getMyCart();
     const userId = session?.user?.id;
-    if (!userId) throw new Error('User not found');
+    if (!userId) throw new UserError('User not found');
 
     const user = await getUserById(userId);
 
@@ -108,7 +109,7 @@ export async function createOrder() {
       return insertedOrder.id;
     });
 
-    if (!insertedOrderId) throw new Error('Order not created');
+    if (!insertedOrderId) throw new UserError('Order not created');
 
     return {
       success: true,
@@ -121,6 +122,17 @@ export async function createOrder() {
   }
 }
 
+// What the lists of orders show
+const orderRow = {
+  id: true,
+  createdAt: true,
+  totalPrice: true,
+  isPaid: true,
+  paidAt: true,
+  isDelivered: true,
+  deliveredAt: true,
+};
+
 // Get order by id, if the user may see it
 export async function getOrderById(orderId: string) {
   const data = await prisma.order.findFirst({
@@ -128,10 +140,8 @@ export async function getOrderById(orderId: string) {
       id: orderId,
       ...(await ownOrders()),
     },
-    include: {
-      orderitems: true,
-      user: { select: { name: true, email: true } },
-    },
+    omit: { userId: true, paymentResult: true },
+    include: { orderitems: true },
   });
 
   return convertToPlainObject(data);
@@ -141,9 +151,9 @@ function assertCanPayWithPayPal(order: {
   isPaid: boolean;
   paymentMethod: string;
 }) {
-  if (order.isPaid) throw new Error('Order is already paid');
+  if (order.isPaid) throw new UserError('Order is already paid');
   if (order.paymentMethod !== 'PayPal') {
-    throw new Error("This order isn't paid with PayPal");
+    throw new UserError("This order isn't paid with PayPal");
   }
 }
 
@@ -158,7 +168,7 @@ export async function createPayPalOrder(orderId: string) {
       },
     });
 
-    if (!order) throw new Error('Order not found');
+    if (!order) throw new UserError('Order not found');
     assertCanPayWithPayPal(order);
 
     // Create paypal order
@@ -166,7 +176,7 @@ export async function createPayPalOrder(orderId: string) {
 
     // Update order with paypal order id, unless it was paid in the meantime
     const { count } = await prisma.order.updateMany({
-      where: { id: orderId, isPaid: false },
+      where: { id: order.id, isPaid: false },
       data: {
         paymentResult: {
           id: paypalOrder.id,
@@ -176,7 +186,7 @@ export async function createPayPalOrder(orderId: string) {
         },
       },
     });
-    if (count === 0) throw new Error('Order is already paid');
+    if (count === 0) throw new UserError('Order is already paid');
 
     return {
       success: true,
@@ -202,13 +212,13 @@ export async function approvePayPalOrder(
       },
     });
 
-    if (!order) throw new Error('Order not found');
+    if (!order) throw new UserError('Order not found');
 
     // Check everything that can be checked before taking the money
     assertCanPayWithPayPal(order);
     const paypalId = (order.paymentResult as PaymentResult | null)?.id;
     if (!paypalId || data.orderID !== paypalId) {
-      throw new Error('This PayPal payment is out of date. Please try again');
+      throw new UserError('This PayPal payment is out of date. Please try again');
     }
 
     const captureData = await paypal.capturePayment(paypalId);
@@ -223,14 +233,14 @@ export async function approvePayPalOrder(
         captureData.status !== 'COMPLETED' ||
         capture?.status !== 'COMPLETED'
       ) {
-        throw new Error(
+        throw new UserError(
           'PayPal has not completed the payment. Please contact us before you pay again'
         );
       }
 
       // Update order to paid
       await updateOrderToPaid({
-        orderId,
+        orderId: order.id,
         currency: capture.amount?.currency_code,
         paymentResult: {
           id: captureData.id,
@@ -261,12 +271,13 @@ export async function getMyOrders({
   page: number;
 }) {
   const userId = await requireUserId();
+  const range = pageRange(page, limit);
 
   const data = await prisma.order.findMany({
     where: { userId },
+    select: orderRow,
     orderBy: { createdAt: 'desc' },
-    take: limit,
-    skip: (page - 1) * limit,
+    ...range,
   });
 
   const dataCount = await prisma.order.count({
@@ -275,7 +286,7 @@ export async function getMyOrders({
 
   return {
     data,
-    totalPages: Math.ceil(dataCount / limit),
+    totalPages: Math.ceil(dataCount / range.take),
   };
 }
 
@@ -311,7 +322,10 @@ export async function getOrderSummary() {
   // Get latest sales
   const latestSales = await prisma.order.findMany({
     orderBy: { createdAt: 'desc' },
-    include: {
+    select: {
+      id: true,
+      createdAt: true,
+      totalPrice: true,
       user: { select: { name: true } },
     },
     take: 6,
@@ -339,6 +353,7 @@ export async function getAllOrders({
 }) {
   await assertAdmin();
 
+  const range = pageRange(page, limit);
   const queryFilter: Prisma.OrderWhereInput =
     query && query !== 'all'
       ? {
@@ -356,16 +371,15 @@ export async function getAllOrders({
       ...queryFilter,
     },
     orderBy: { createdAt: 'desc' },
-    take: limit,
-    skip: (page - 1) * limit,
-    include: { user: { select: { name: true } } },
+    ...range,
+    select: { ...orderRow, user: { select: { name: true } } },
   });
 
   const dataCount = await prisma.order.count();
 
   return {
     data,
-    totalPages: Math.ceil(dataCount / limit),
+    totalPages: Math.ceil(dataCount / range.take),
   };
 }
 
@@ -396,9 +410,9 @@ export async function updateOrderToPaidCOD(orderId: string) {
       where: { id: orderId },
       select: { paymentMethod: true },
     });
-    if (!order) throw new Error('Order not found');
+    if (!order) throw new UserError('Order not found');
     if (order.paymentMethod !== 'CashOnDelivery') {
-      throw new Error('Only cash on delivery orders can be marked as paid');
+      throw new UserError('Only cash on delivery orders can be marked as paid');
     }
 
     await updateOrderToPaid({ orderId });
@@ -422,8 +436,8 @@ export async function deliverOrder(orderId: string) {
       },
     });
 
-    if (!order) throw new Error('Order not found');
-    if (!order.isPaid) throw new Error('Order is not paid');
+    if (!order) throw new UserError('Order not found');
+    if (!order.isPaid) throw new UserError('Order is not paid');
 
     await prisma.order.update({
       where: { id: orderId },

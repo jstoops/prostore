@@ -1,4 +1,5 @@
 import { auth } from '@/auth';
+import { UserError } from './errors';
 import { prisma } from '@/db/prisma';
 import { redirect } from 'next/navigation';
 
@@ -9,7 +10,7 @@ import { redirect } from 'next/navigation';
 // it leaves out the condition, and matches every row.
 export async function requireUserId(): Promise<string> {
   const userId = (await auth())?.user?.id;
-  if (!userId) throw new Error('User is not authenticated');
+  if (!userId) throw new UserError('User is not authenticated');
 
   return userId;
 }
@@ -39,7 +40,7 @@ export async function isAdmin(): Promise<boolean> {
 
 // For server actions
 export async function assertAdmin(): Promise<void> {
-  if (!(await isAdmin())) throw new Error('Not authorized');
+  if (!(await isAdmin())) throw new UserError('Not authorized');
 }
 
 // For pages

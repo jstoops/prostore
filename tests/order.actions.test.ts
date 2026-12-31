@@ -293,15 +293,13 @@ describe('createOrder', () => {
 });
 
 describe('PayPal orders', () => {
-  it('loads an order with its items and buyer', async () => {
+  it('loads an order with its items, without the payment', async () => {
     (prisma.order.findFirst as jest.Mock).mockResolvedValue(orderRecord);
     await expect(getOrderById(ORDER_ID)).resolves.toMatchObject({ id: ORDER_ID });
     expect(prisma.order.findFirst).toHaveBeenCalledWith({
       where: { id: ORDER_ID },
-      include: {
-        orderitems: true,
-        user: { select: { name: true, email: true } },
-      },
+      omit: { userId: true, paymentResult: true },
+      include: { orderitems: true },
     });
 
     (prisma.order.findFirst as jest.Mock).mockResolvedValue(null);
@@ -327,6 +325,20 @@ describe('PayPal orders', () => {
     });
   });
 
+  // The browser may send no id, and Prisma then matches any order
+  it('changes only the order that was found, whatever id was sent', async () => {
+    (prisma.order.findFirst as jest.Mock).mockResolvedValue(orderRecord);
+    (paypal.createOrder as jest.Mock).mockResolvedValue({ id: 'PAY-1' });
+    (prisma.order.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+
+    await createPayPalOrder(undefined as unknown as string);
+
+    expect((prisma.order.updateMany as jest.Mock).mock.calls[0][0].where).toEqual({
+      id: ORDER_ID,
+      isPaid: false,
+    });
+  });
+
   it('reports a missing order or a PayPal failure', async () => {
     (prisma.order.findFirst as jest.Mock).mockResolvedValue(null);
     await expect(createPayPalOrder(MISSING_ID)).resolves.toEqual({
@@ -338,7 +350,7 @@ describe('PayPal orders', () => {
     (paypal.createOrder as jest.Mock).mockRejectedValue(new Error('paypal down'));
     await expect(createPayPalOrder(ORDER_ID)).resolves.toEqual({
       success: false,
-      message: 'paypal down',
+      message: 'Something went wrong. Please try again',
     });
   });
 
@@ -587,6 +599,15 @@ describe('order queries and fulfillment', () => {
     });
     expect(prisma.order.findMany).toHaveBeenCalledWith({
       where: { userId: 'user-1' },
+      select: {
+        id: true,
+        createdAt: true,
+        totalPrice: true,
+        isPaid: true,
+        paidAt: true,
+        isDelivered: true,
+        deliveredAt: true,
+      },
       orderBy: { createdAt: 'desc' },
       take: 10,
       skip: 10,
@@ -617,7 +638,12 @@ describe('order queries and fulfillment', () => {
     });
     expect(prisma.order.findMany).toHaveBeenCalledWith({
       orderBy: { createdAt: 'desc' },
-      include: { user: { select: { name: true } } },
+      select: {
+        id: true,
+        createdAt: true,
+        totalPrice: true,
+        user: { select: { name: true } },
+      },
       take: 6,
     });
   });
@@ -635,7 +661,16 @@ describe('order queries and fulfillment', () => {
       orderBy: { createdAt: 'desc' },
       take: 2,
       skip: 0,
-      include: { user: { select: { name: true } } },
+      select: {
+        id: true,
+        createdAt: true,
+        totalPrice: true,
+        isPaid: true,
+        paidAt: true,
+        isDelivered: true,
+        deliveredAt: true,
+        user: { select: { name: true } },
+      },
     });
 
     await getAllOrders({ page: 2, query: 'all' });
@@ -655,7 +690,7 @@ describe('order queries and fulfillment', () => {
     (prisma.order.delete as jest.Mock).mockRejectedValue(new Error('cannot delete'));
     await expect(deleteOrder(ORDER_ID)).resolves.toEqual({
       success: false,
-      message: 'cannot delete',
+      message: 'Something went wrong. Please try again',
     });
   });
 

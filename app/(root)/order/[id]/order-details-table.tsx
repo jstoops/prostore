@@ -36,7 +36,7 @@ const OrderDetailsTable = ({
   isAdmin,
   stripeClientSecret,
 }: {
-  order: Omit<Order, 'paymentResult'>;
+  order: Omit<Order, 'paymentResult' | 'userId' | 'user'>;
   paypalClientId: string;
   isAdmin: boolean;
   stripeClientSecret: string | null;

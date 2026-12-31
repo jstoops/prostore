@@ -1,6 +1,7 @@
 'use server';
 
 import { z } from 'zod';
+import { UserError } from '../errors';
 import { insertReviewSchema } from '../validators';
 import { formatError } from '../utils';
 import { requireUserId } from '../auth-guard';
@@ -25,7 +26,7 @@ export async function createUpdateReview(
       where: { id: review.productId },
     });
 
-    if (!product) throw new Error('Product not found');
+    if (!product) throw new UserError('Product not found');
 
     // Check if user already reviewed
     const reviewExists = await prisma.review.findFirst({
@@ -89,12 +90,13 @@ export async function getReviews({ productId }: { productId: string }) {
     where: {
       productId: productId,
     },
-    include: {
-      user: {
-        select: {
-          name: true,
-        },
-      },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      rating: true,
+      createdAt: true,
+      user: { select: { name: true } },
     },
     orderBy: {
       createdAt: 'desc',
@@ -117,5 +119,6 @@ export async function getReviewByProductId({
       productId,
       userId,
     },
+    select: { title: true, description: true, rating: true },
   });
 }

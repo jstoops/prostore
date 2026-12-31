@@ -228,7 +228,14 @@ describe('user profile and admin updates', () => {
     await expect(getUserById('user-1')).resolves.toMatchObject({ name: 'Jane' });
     expect(prisma.user.findUnique).toHaveBeenCalledWith({
       where: { id: 'user-1' },
-      omit: { password: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        address: true,
+        paymentMethod: true,
+      },
     });
 
     (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
@@ -296,6 +303,15 @@ describe('user profile and admin updates', () => {
     );
   });
 
+  it('checks the profile name', async () => {
+    for (const name of ['A', 'x'.repeat(101), undefined, { set: 'x' }]) {
+      await expect(
+        updateProfile({ name: name as string, email: 'janet@example.com' })
+      ).resolves.toMatchObject({ success: false });
+    }
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
   it('lists, deletes, and updates users', async () => {
     (prisma.user.findMany as jest.Mock).mockResolvedValue([{ id: 'user-1' }]);
     (prisma.user.count as jest.Mock).mockResolvedValue(13);
@@ -306,7 +322,7 @@ describe('user profile and admin updates', () => {
     });
     expect(prisma.user.findMany).toHaveBeenCalledWith({
       where: { name: { contains: 'Jane', mode: 'insensitive' } },
-      omit: { password: true },
+      select: { id: true, name: true, email: true, role: true },
       orderBy: { createdAt: 'desc' },
       take: 10,
       skip: 10,
@@ -329,7 +345,7 @@ describe('user profile and admin updates', () => {
     (prisma.user.delete as jest.Mock).mockRejectedValue(new Error('cannot delete'));
     await expect(deleteUser('user-1')).resolves.toEqual({
       success: false,
-      message: 'cannot delete',
+      message: 'Something went wrong. Please try again',
     });
 
     (prisma.user.update as jest.Mock).mockResolvedValue({});
@@ -350,7 +366,7 @@ describe('user profile and admin updates', () => {
       updateUser({ id: 'user-1', name: 'Jo', email: 'jo@example.com', role: '' })
     ).resolves.toEqual({
       success: false,
-      message: 'Name must be at least 3 characters. Role is required',
+      message: 'Name must be at least 3 characters. Invalid role',
     });
     expect(prisma.user.update).toHaveBeenCalledTimes(1);
 
@@ -362,6 +378,6 @@ describe('user profile and admin updates', () => {
         email: 'jane@example.com',
         role: 'admin',
       })
-    ).resolves.toEqual({ success: false, message: 'update failed' });
+    ).resolves.toEqual({ success: false, message: 'Something went wrong. Please try again' });
   });
 });
