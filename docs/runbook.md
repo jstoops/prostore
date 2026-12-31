@@ -67,8 +67,7 @@ with `NEXT_PUBLIC_` is built into the pages, so anyone can read it, and changing
 5. If `prisma/migrations` changed, run them first (see
    [Run a database migration](#run-a-database-migration)). The build doesn't.
 
-**Deploy:** merge to `main`. Vercel builds and deploys it. † This is off for now, in `vercel.json`: see
-[task 1](maintenance-plan.md#1-make-main-build-and-deploy).
+**Deploy:** merge to `main`. Vercel builds and deploys it. Other branches get a preview. †
 
 **After:** the home page shows products, a product page opens, signing in works, and an admin sees
 the overview. In Stripe, the webhook's recent deliveries answer 200. **Log** the release, and rename
@@ -134,11 +133,12 @@ its own.
 
 1. In Vercel, open the project, Firewall, Configure, New Rule. Name it `Sign-in attempts`.
 2. If: `@vercel/firewall`, with the rate limit ID `sign-in`, exactly.
-3. Then: Rate Limit, fixed window, **20 requests in 10 minutes**, counted by IP, and answer with the default (429).
+3. Then: Rate Limit, fixed window, **20 requests in 10 minutes**, and answer with the default (429). What it
+   counts by can't be changed: it says "API controlled", since the shop's code decides.
 4. Save, and **publish** the change.
 5. Check it: sign in 21 times with a wrong password. The form then says "Too many attempts".
 
-The one rule counts twice: each network address, and each account. If the site has deployment protection, also turn on
+The code counts twice with this one rule: by network address, and by account. If the site has deployment protection, also turn on
 Protection Bypass for Automation, or the shop can't ask the firewall (`no answer from the firewall` in the log).
 
 ### Change a secret
@@ -186,7 +186,7 @@ See [Regular maintenance](maintenance-plan.md#regular-maintenance) in the plan.
 | `Neither apiKey nor config.authenticator provided` | no `STRIPE_SECRET_KEY` | set it |
 | `Missing API key. Pass it to the constructor` | no `RESEND_API_KEY` | set it |
 | `Cannot find module '@/assets/loader.gif'`, only from `tsc` | `next-env.d.ts` hasn't been made yet | use `npm run typecheck`, which makes it |
-| Vercel doesn't deploy a push at all | `git.deploymentEnabled` is `false` in `vercel.json` | [task 1](maintenance-plan.md#1-make-main-build-and-deploy) |
+| Vercel doesn't deploy a push at all | `git.deploymentEnabled` is `false` in a `vercel.json`, or the project isn't connected to GitHub | remove the setting, or connect it in Vercel under Settings, Git |
 
 ### A page says that something went wrong
 

@@ -57,12 +57,11 @@ Principles behind the fixes:
 
 ## Next steps
 
-In priority order, except that turning deployments back on (task 1) waits for the security fixes (task 4), and the UAT script
-(task 8) follows it on the QA site.
+In priority order, except that the UAT script (task 8) can be done on the QA site as soon as it has the latest version.
 
 | # | Task | State |
 |---|---|---|
-| 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | builds; turning deployments on is left |
+| 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | done, but for trying it with Neon itself |
 | 2 | [Add CI](#2-add-ci) | done, but for the ruleset on `main` |
 | 3 | [First package run](#3-first-package-run) | done |
 | 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; all eight areas of the code done. The parts outside the code are to do. The limit on sign-in attempts also needs [a rule in Vercel](runbook.md#limit-sign-in-attempts) |
@@ -87,9 +86,8 @@ In priority order, except that turning deployments back on (task 1) waits for th
 **Left:**
 
 - **Try it with Neon itself** on the first preview deployment: sign in and place an order.
-- **Turn Vercel's deployments back on,** once the last security fixes are merged and
-  [the firewall rule](runbook.md#limit-sign-in-attempts) is made. `vercel.json` turns them
-  off for every branch, `main` included. Remove `git.deploymentEnabled` from it to deploy again.
+
+**Done: the deployments.** Vercel deploys from Git again: `main` to the site, and other branches to previews.
 
 ### 2. Add CI
 

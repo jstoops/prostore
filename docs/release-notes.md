@@ -15,9 +15,7 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 
 ### Before deploying
 
-- **Deployments from Git are off,** in `vercel.json`. See
-  [task 1 of the plan](maintenance-plan.md#1-make-main-build-and-deploy).
-  ([#3](https://github.com/jstoops/prostore/pull/3))
+- **Merging to `main` deploys again.** It was off from 2026-12-24, in `vercel.json`. ([#16](https://github.com/jstoops/prostore/pull/16))
 - **Make the rule that [limits sign-in attempts](runbook.md#limit-sign-in-attempts)** in Vercel's firewall. Without it, nothing
   is limited. ([#14](https://github.com/jstoops/prostore/pull/14))
 - **Everyone must sign in again** after the deployment, since older sessions have no row in the database.

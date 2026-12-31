@@ -18,12 +18,11 @@ Give the new session access to both repositories, `prostore` and `security-advis
 ## Where it stopped (2026-12-31)
 
 - **Merged:** the review and these documents (#3), the build fix, CI and CodeQL (#4), package updates (#5), Zod 4 (#6), checks of
-  the caller in every server action (#7), prices and quantities (#11), payments (#12), and accounts and sessions (#14).
-- **In review:** the last four areas of the security fixes (#15): data sent to the browser, uploads, browser
-  protections and input.
+  the caller in every server action (#7), prices and quantities (#11), payments (#12), accounts and sessions (#14), and data sent to the browser, uploads, browser protections and
+  input (#15). That's all the security fixes in the code.
+- **In review:** turning Vercel's deployments back on (#16).
 - **Checks:** lint, types, 341 unit tests and the build pass. `npm audit` has nothing high or critical.
-- **Nothing deploys from Git:** `vercel.json` turns it off, so the QA site has none of this yet. The [UAT script](uat-script.md)
-  has never been done.
+- **The [UAT script](uat-script.md) has never been done.** Merging #16 puts all of this on the QA site.
 - **The original [implementation-plan.md](implementation-plan.md) is in** (#9), as rough notes. Parts are out of date, so don't
   follow it as instructions until [task 10](maintenance-plan.md#10-clean-up-the-implementation-plan) is done.
 
@@ -41,9 +40,8 @@ What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
 
 - The "Do now" list at the top of the private findings.
 - [A ruleset on `main`](maintenance-plan.md#2-add-ci) that requires the CI jobs. Until then, a failing check doesn't stop a merge.
-- [Make the firewall rule](runbook.md#limit-sign-in-attempts) that limits sign-in attempts, before the next deployment.
-- Then [turn Vercel's deployments back on](maintenance-plan.md#1-make-main-build-and-deploy), which waited for the security fixes, and do
-  the [UAT script](uat-script.md) on the QA site. Only that shows whether PayPal and Stripe work with the new content policy.
+- [Make the firewall rule](runbook.md#limit-sign-in-attempts) that limits sign-in attempts, before merging #16.
+- Then do the [UAT script](uat-script.md) on the QA site. Only that shows whether PayPal and Stripe work with the new content policy.
 - The [settings checklist](security-review.md#4-settings-outside-the-code).
 - Look at the open [code scanning alerts](https://github.com/jstoops/prostore/security/code-scanning) for `main`. A cloud session isn't
   allowed to read them, only whether a pull request adds new ones. The one reported on 2026-12-25 is fixed in the code of `main`
@@ -130,7 +128,7 @@ npm run build               # needs STRIPE_SECRET_KEY and RESEND_API_KEY set to 
 - **Only a `UserError` shows its message to the user** (`lib/errors.ts`). `formatError` logs any other, and gives a general one.
 - **A new outside service needs its hosts in `lib/security-headers.ts`,** or the browser blocks it.
 - **`lib/images.ts` only allows pictures from `utfs.io`.** After an UploadThing upgrade, check the address it returns.
-- **Nothing deploys from Git:** `vercel.json` turns it off until the security fixes are in (task 1).
+- **Merging to `main` deploys it,** and pushing another branch makes a preview. The build doesn't run migrations.
 - **The build stops without `STRIPE_SECRET_KEY` and `RESEND_API_KEY`,** because both clients are made when their file
   loads.
 - **The build warns about `CompressionStream` in `jose`** on the edge. It's harmless.
