@@ -1,6 +1,5 @@
+import { PrismaClient } from '@prisma/client';
 import { PrismaNeon } from '@prisma/adapter-neon';
-import { neonConfig } from '@neondatabase/serverless';
-import ws from 'ws';
 
 jest.mock('@prisma/adapter-neon', () => ({ PrismaNeon: jest.fn() }));
 jest.mock('@prisma/client', () => ({
@@ -8,22 +7,45 @@ jest.mock('@prisma/client', () => ({
 }));
 
 describe('Prisma client', () => {
-  it('connects through Neon with the address in DATABASE_URL', async () => {
-    const original = process.env.DATABASE_URL;
-    process.env.DATABASE_URL = 'postgresql://user:pass@db.example/shop';
+  const original = process.env;
 
-    try {
+  beforeEach(() => {
+    process.env = {
+      ...original,
+      DATABASE_URL: 'postgresql://user:pass@db.example/shop',
+    };
+    delete process.env.DATABASE_DRIVER;
+  });
+
+  afterEach(() => {
+    process.env = original;
+  });
+
+  it('connects through Neon with the address in DATABASE_URL', async () => {
+    await jest.isolateModulesAsync(async () => {
       await import('@/db/prisma');
-    } finally {
-      if (original === undefined) delete process.env.DATABASE_URL;
-      else process.env.DATABASE_URL = original;
-    }
+
+      const { neonConfig } = await import('@neondatabase/serverless');
+      expect(neonConfig.webSocketConstructor).toBe(
+        (await import('ws')).default
+      );
+    });
 
     // The adapter takes the settings, not a Pool, and would ignore a Pool's
     // address without an error
     expect(PrismaNeon).toHaveBeenCalledWith({
       connectionString: 'postgresql://user:pass@db.example/shop',
     });
-    expect(neonConfig.webSocketConstructor).toBe(ws);
+    expect(PrismaClient).toHaveBeenCalledWith({ adapter: expect.anything() });
+  });
+
+  it('connects to a normal PostgreSQL when asked to', async () => {
+    process.env.DATABASE_DRIVER = 'postgres';
+    await jest.isolateModulesAsync(async () => {
+      await import('@/db/prisma');
+    });
+
+    expect(PrismaNeon).not.toHaveBeenCalled();
+    expect(PrismaClient).toHaveBeenCalledWith();
   });
 });

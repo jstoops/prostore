@@ -3,15 +3,23 @@ import { PrismaNeon } from '@prisma/adapter-neon';
 import { PrismaClient } from '@prisma/client';
 import ws from 'ws';
 
-// Sets up WebSocket connections, which enables Neon to use WebSocket communication.
-neonConfig.webSocketConstructor = ws;
-const connectionString = `${process.env.DATABASE_URL}`;
+// Neon is reached over WebSockets, which a normal PostgreSQL doesn't speak. For
+// that one, set DATABASE_DRIVER=postgres
+function connect() {
+  if (process.env.DATABASE_DRIVER === 'postgres') return new PrismaClient();
 
-// Instantiates the Prisma adapter, which makes its own Neon connection pool from the connection string.
-const adapter = new PrismaNeon({ connectionString });
+  neonConfig.webSocketConstructor = ws;
+
+  // The adapter makes its own pool of connections from the address
+  return new PrismaClient({
+    adapter: new PrismaNeon({
+      connectionString: `${process.env.DATABASE_URL}`,
+    }),
+  });
+}
 
 // Extends the PrismaClient with a custom result transformer to convert the price and rating fields to strings.
-export const prisma = new PrismaClient({ adapter }).$extends({
+export const prisma = connect().$extends({
   result: {
     product: {
       price: {

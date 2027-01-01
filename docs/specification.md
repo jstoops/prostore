@@ -165,7 +165,7 @@ table in [`access.test.ts`](../tests/access.test.ts), and UAT 25 to 28.
 | ID | Requirement | For | Tested by | Gap |
 |---|---|---|---|---|
 | NFR-20 | Money is rounded to the cent | BR-03 | [utils]: “rounds numbers and numeric strings to two decimal places” | |
-| NFR-21 | Orders and payments at the same moment never oversell, order twice or pay twice | BR-04, BR-05 | [orders]: “accepts the same payment twice, and refuses a second one”<br>[orders]: “takes no stock when another payment arrives first” | F-01, F-02 |
+| NFR-21 | Orders and payments at the same moment never oversell, order twice or pay twice | BR-04, BR-05 | [orders]: “accepts the same payment twice, and refuses a second one”<br>[orders]: “takes no stock when another payment arrives first”<br>[payments, database]: “accepts one of two payments at the same moment”<br>[payments, database]: “accepts two orders of the same products, listed the other way round, at the same moment” | F-01, F-02, F-31 |
 | NFR-22 | If PayPal, Stripe or Resend can't be reached, the shopper is told and no order is lost | BR-09 | [orders]: “reports a missing order or a PayPal failure”<br>[webhook]: “fails when the order could not be saved, so that Stripe sends it again” | F-08, F-30 |
 | NFR-23 | An address that isn't valid shows "not found", not an error | BR-09 | None | F-14 |
 | NFR-25 | Orders and accounts can be restored after a failure | BR-09 | **Not tested.** No target yet | |
@@ -192,7 +192,7 @@ table in [`access.test.ts`](../tests/access.test.ts), and UAT 25 to 28.
 | ID | Requirement | For | How | Gap |
 |---|---|---|---|---|
 | NFR-50 | A change can only be merged when lint, types, tests and build pass, and coverage hasn't dropped | BR-10 | [CI](../.github/workflows/ci.yml), on every push | Not required to merge yet ([task 2](maintenance-plan.md#2-add-ci)) |
-| NFR-51 | A release is checked first against a real database, and by a person | BR-10 | [Releasing](runbook.md#releasing) | No database tests yet ([task 5](maintenance-plan.md#5-test-against-a-real-postgresql)) |
+| NFR-51 | A release is checked first against a real database, and by a person | BR-10 | [Releasing](runbook.md#releasing) | The database tests don't use Neon |
 | NFR-52 | Tests never touch a hosted database | BR-10 | Prisma is replaced in every test | |
 | NFR-53 | The packages and Node.js are supported versions without known weaknesses | BR-08, BR-10 | [Monthly package run](maintenance-plan.md#keep-the-packages-up-to-date) | [Task 3](maintenance-plan.md#3-first-package-run) |
 | NFR-54 | Everything that differs between environments is a setting, not code | BR-10 | [Settings](runbook.md#settings) | F-24 |
@@ -223,6 +223,7 @@ What the shop does wrong is in the Gap columns above, and the order to fix it in
 [cart]: ../tests/cart.actions.test.ts
 [email]: ../tests/email.test.ts
 [orders]: ../tests/order.actions.test.ts
+[payments, database]: ../tests/db/payments.test.ts
 [PayPal]: ../tests/paypal.unit.test.ts
 [products]: ../tests/product.actions.test.ts
 [reviews]: ../tests/review.actions.test.ts

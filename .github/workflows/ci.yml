@@ -42,6 +42,34 @@ jobs:
       # Fails if coverage drops below coverageThreshold in jest.config.ts
       - run: npm run test:coverage
 
+  database:
+    name: Database tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: only-for-tests
+          POSTGRES_DB: shop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      # Refuses to run on a database that isn't on the same computer
+      - run: npm run test:db
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:only-for-tests@localhost:5432/shop_test
+
   build:
     name: Build
     runs-on: ubuntu-latest

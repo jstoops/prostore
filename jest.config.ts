@@ -193,9 +193,8 @@ const config: Config = {
   // ],
 
   // An array of regexp pattern strings that are matched against all test paths, matched tests are skipped
-  // testPathIgnorePatterns: [
-  //   "\\\\node_modules\\\\"
-  // ],
+  // tests/db needs a database: see jest.db.config.mjs
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/tests/db/'],
 
   // The regexp pattern or array of patterns that Jest uses to detect test files
   // testRegex: [],

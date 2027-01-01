@@ -38,6 +38,7 @@ with `NEXT_PUBLIC_` is built into the pages, so anyone can read it, and changing
 | Setting | What it is | Needed |
 |---|---|---|
 | `DATABASE_URL` | the Neon database, with its password | yes |
+| `DATABASE_DRIVER` | `postgres`, for a plain PostgreSQL on your own computer. Leave it out on hosted sites | no |
 | `AUTH_SECRET` | encrypts the sessions; anyone who has it can sign in as anyone | yes, in production |
 | `NEXT_PUBLIC_SERVER_URL` | the site's address, used in the receipt and to return from Stripe | yes; `http://localhost:3000` when unset |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_APP_SECRET` | the PayPal app | for PayPal |
@@ -248,4 +249,8 @@ site or a database. Never a password, key, address or email.
 
 | Date | What | Where | Commit | Who | Result |
 |---|---|---|---|---|---|
+| 2026-12-31 | Deployed `main`, the first time since 2025-03-27 | QA | `99ade41` | the maintainer | deployed; UAT script to do |
+| 2026-12-31 | Changed the keys and secrets, also the Stripe webhook's, and marked them sensitive. Revoked the old ones | QA | | the maintainer | done |
+| 2026-12-31 | Loaded the sample data, with new passwords | QA database | | the maintainer | done |
+| 2026-12-31 | Published the rule that limits sign-in attempts | QA, Vercel's firewall | | the maintainer | published; the 21st wrong password says "Too many attempts" |
 | 2026-12-24 | Searched the Git history for secrets; checked that secret scanning and push protection are on | GitHub | `2da8b51` | a Claude Code session, for the maintainer | none found; on |

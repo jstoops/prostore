@@ -15,7 +15,8 @@ Checked 2026-12-24, with the build fix and CI in place.
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm run test:coverage`) | 341 pass, 3 skipped (they need PayPal sandbox keys) |
+| Unit tests (`npm run test:coverage`) | 342 pass, 3 skipped (they need PayPal sandbox keys) |
+| Database tests (`npm run test:db`) | 34 pass, of which 2 are for known problems (F-01, F-02) |
 | Coverage of the files it measures | 99.2% lines and statements, 98.6% branches, 97.9% functions. Minimums: 98 / 98 / 90 / 95 |
 | Lint (`npm run lint`) | clean |
 | Types (`npm run typecheck`) | clean |
@@ -64,8 +65,8 @@ In priority order, except that the UAT script (task 8) can be done on the QA sit
 | 1 | [Make `main` build and deploy](#1-make-main-build-and-deploy) | done, but for trying it with Neon itself |
 | 2 | [Add CI](#2-add-ci) | done, but for the ruleset on `main` |
 | 3 | [First package run](#3-first-package-run) | done |
-| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; all eight areas of the code done. The parts outside the code are to do. The limit on sign-in attempts also needs [a rule in Vercel](runbook.md#limit-sign-in-attempts) |
-| 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | to do |
+| 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; all eight areas of the code done. The parts outside the code are to do |
+| 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | done |
 | 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | five fixed with task 4; orders and stock next |
 | 7 | [Test the important functionality](#7-test-the-important-functionality) | to do, with tasks 4 to 6 |
 | 8 | [Do the UAT script once](#8-do-the-uat-script-once) | to do on the QA site; required before production |
@@ -91,17 +92,16 @@ In priority order, except that the UAT script (task 8) can be done on the QA sit
 
 ### 2. Add CI
 
-**Done.** [`ci.yml`](../.github/workflows/ci.yml) has four jobs, on every push and on pull
-requests to `main`: **Lint and types**, **Unit tests** (with the coverage minimums),
+**Done.** [`ci.yml`](../.github/workflows/ci.yml) has five jobs, on every push and on pull
+requests to `main`: **Lint and types**, **Unit tests** (with the coverage minimums), **Database tests**,
 **Build** and **Packages** (`npm audit`). [`codeql.yml`](../.github/workflows/codeql.yml) looks for security problems in the
 code and the workflows.
 
 **Left:**
 
-- **For the maintainer:** a ruleset on `main` (Settings, Rules) that requires the first three CI jobs
+- **For the maintainer:** a ruleset on `main` (Settings, Rules) that requires the first four CI jobs
   and blocks force pushes and deletion. Without it, a failing check doesn't stop a merge.
-- **More jobs** as their tests are written: a database job (task 5), and component and browser
-  jobs (task 7). 
+- **More jobs** as their tests are written: component and browser jobs (task 7).
 - **`next lint` is deprecated** and goes away in Next.js 16: move to the ESLint command with
   `npx @next/codemod@canary next-lint-to-eslint-cli .`
 
@@ -148,14 +148,14 @@ Then finish the parts that aren't code: secrets, settings and decisions, in
 
 ### 5. Test against a real PostgreSQL
 
-- **Let the database adapter be chosen by a setting.** `db/prisma.ts` always uses Neon's
-  WebSocket connection, which a plain PostgreSQL doesn't speak. Use Prisma's normal
-  connection when a setting asks for it.
-- **Add database tests** to CI with a PostgreSQL service: run the migrations, load a few
-  rows, and call the real actions. Start with ordering, paying and stock, where two
-  requests at the same moment matter.
-- **Never run tests against a hosted database.** Read the address from its own setting
-  (`TEST_DATABASE_URL`), never `DATABASE_URL`, and refuse to start if it isn't local.
+**Done.** `npm run test:db` runs the migrations on an empty PostgreSQL and calls the real actions, with only the
+sign-in, PayPal and email replaced. CI does it on every push, in **Database tests**. The tests are in `tests/db`.
+
+- **They found two problems.** Two payments at the same moment for the same products could block each other, so one failed: fixed.
+  Two first requests at the same moment make two carts: F-31.
+- **F-01 and F-02 have tests that are expected to fail** (`it.failing`). When one is fixed, CI fails until its test is changed to `it`.
+- **They only run on a local database** whose name ends with `_test`, from `TEST_DATABASE_URL`. They empty every table.
+- **Not covered:** Neon's own connection, which only the QA site uses.
 
 ### 6. Fix the functionality issues
 
@@ -166,7 +166,7 @@ PostgreSQL. "Read" means it was found in the code and still needs reproducing.
 
 | ID | Problem | How it was found | Fix |
 |---|---|---|---|
-| F-01 | Stock is checked when an order is placed, but only taken when it's paid. Two shoppers can still order the last one, and stock goes to -1 | Seen | Take the stock in the order's transaction, with an update that only matches when there is enough. Then unpaid orders must be cancellable and expire (see [decision 1](#decisions-for-the-maintainer)) |
+| F-01 | Stock is checked when an order is placed, but only taken when it's paid. Two shoppers can still order the last one, and stock goes to -1 | Seen | Take the stock in the order's transaction, with an update that only matches when there is enough. Then cancel unpaid PayPal and Stripe orders after 24 hours, and put their stock back ([DD-25](architecture.md#design-decision-log)) |
 | F-02 | Sending Place Order twice makes two orders from one cart. The button never shows that it's busy, because `useFormStatus` doesn't work with `onSubmit` | Seen | Claim the cart in the transaction, and disable the button |
 | F-03 | **Fixed** with prices and quantities. If placing the order failed, the shopper saw nothing | Read | It's shown as a toast |
 | F-04 | Deleting a product removes its lines from past orders, and deleting an account removes its orders | Seen | Keep the orders: `onDelete: SetNull` or `Restrict`, with a migration |
@@ -190,6 +190,7 @@ PostgreSQL. "Read" means it was found in the code and still needs reproducing.
 | F-17 | The order page runs the city and postal code together ("Town99999") | Seen | Add the space |
 | F-18 | The deal countdown ended on 2025-02-28, so the home page always says "Deal Has Ended". Its timer also isn't stopped when leaving the page | Read | Make the date a setting, hide the section without one, and return the clean-up from the effect |
 | F-19 | Signing in with something in the guest cart deletes the account's saved cart | Read | Decide whether to merge them ([decision 2](#decisions-for-the-maintainer)) |
+| F-31 | Two first Add to Cart requests at the same moment make two carts for one visitor, and one of the items isn't shown | Seen, 9 times in 10 with two requests sent together | One cart for each `sessionCartId`: a unique index, with a migration that first removes doubles |
 | F-26 | Continue on the payment method page sometimes saves the choice but stays on the page: 11 times in 50 | Seen | Find out why `router.push` in the transition is lost, then check the other forms that do the same |
 | F-29 | Plus and minus on the cart page sometimes save the change, but the page keeps its spinner and the old number until it's reloaded: 87 times in 265, in a production build | Seen | Probably the same cause as F-26, so look at them together |
 | F-27 | No payment method is shown as chosen when the page opens, though one is | Seen | Give `RadioGroup` the field's `value` |
@@ -324,7 +325,7 @@ Behind by a major version on 2026-12-24:
 | Package | Now → latest | Note |
 |---|---|---|
 | `next`, `eslint-config-next` | 15.5 → 16.5 | 15.5 still gets fixes. Next 16 removes `next lint` |
-| `prisma` | 6 → 8 (`@prisma/client` 7) | Do after task 5, so the queries are tested |
+| `prisma` | 6 → 8 (`@prisma/client` 7) | The queries are now tested (task 5) |
 | `stripe`, `@stripe/*` | 17 → 23, and others | Needs a test payment |
 | `@paypal/react-paypal-js` | 8 → 11 | Needs a sandbox payment |
 | `resend`, `react-email` | 4 → 6, 3 → 6 | Together. `@react-email/components` is no longer supported: replace it. Then try dropping the `htmlparser2` and `domutils` pins |
@@ -357,7 +358,6 @@ When one is decided, move the answer to the document it belongs to.
 
 | # | Decision | Suggested | Needed for |
 |---|---|---|---|
-| 1 | Take stock when an order is placed, and let unpaid orders be cancelled and expire? Cash on delivery orders shouldn't expire | Yes, after 24 hours | F-01 |
 | 2 | Guest cart and saved cart at sign-in: merge, or keep the guest cart as now? | Merge | F-19 |
 | 3 | Deleting an account: keep its orders without the name, or refuse to delete? | Keep them | F-04 |
 | 5 | Are the problem and business requirements in the [specification](specification.md) right? They were worked out from the code | | the specification |

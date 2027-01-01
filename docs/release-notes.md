@@ -60,6 +60,9 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 
 ### Added
 
+- **Database tests:** `npm run test:db` calls the real actions with a real PostgreSQL, also in CI. ([#17](https://github.com/jstoops/prostore/pull/17))
+- **`DATABASE_DRIVER=postgres`** runs the shop on a plain PostgreSQL, without Neon. Hosted sites must not set it.
+  ([#17](https://github.com/jstoops/prostore/pull/17))
 - **CI** on every push: lint, types, unit tests and build. CodeQL on pull requests, `main` and weekly.
   ([#4](https://github.com/jstoops/prostore/pull/4))
 - **Unit tests** for prices, validation, sign-in, checkout, payments, products, users, reviews,
@@ -68,6 +71,8 @@ Merged 2026-10-05 ([#1](https://github.com/jstoops/prostore/pull/1) and
 
 ### Fixed
 
+- **Two orders for the same products, paid at the same moment,** no longer block each other, which left one of them unpaid.
+  ([#17](https://github.com/jstoops/prostore/pull/17))
 - **Stripe:** opening an order again uses the same payment, the amount paid is kept with its cents, and the webhook no
   longer fails when Stripe repeats an event. ([#12](https://github.com/jstoops/prostore/pull/12))
 - **A failed Place Order says why,** in place of doing nothing. ([#11](https://github.com/jstoops/prostore/pull/11))
