@@ -21,7 +21,7 @@ Give the new session access to both repositories, `prostore` and `security-advis
   the caller in every server action (#7), prices and quantities (#11), payments (#12), accounts and sessions (#14), and data sent to the browser, uploads, browser protections and
   input (#15). That's all the security fixes in the code.
 - **On the QA site** since 2026-12-31: all of it (`99ade41`, #16). Merging to `main` deploys again.
-- **Task 5 is done, on the branch:** the database tests, a CI job for them, and a fix for payments at the same moment.
+- **In review:** task 5 (#17), the database tests, a CI job for them, and a fix for payments at the same moment.
 - **Checks:** lint, types, 342 unit tests, 34 database tests and the build pass. `npm audit` has nothing high or critical.
 - **The [UAT script](uat-script.md) has never been done.** It's the first test with Neon itself, and with PayPal, Stripe and uploads
   under the new content policy.
@@ -32,8 +32,9 @@ Give the new session access to both repositories, `prostore` and `security-advis
 
 In this order, one pull request each:
 
-1. **The [functionality issues](maintenance-plan.md#6-fix-the-functionality-issues),** orders and stock first. F-01 needs decision 1,
-   F-19 decision 2 and F-04 decision 3. F-02, F-08 and F-31 need no answers.
+1. **The [functionality issues](maintenance-plan.md#6-fix-the-functionality-issues),** orders and stock first. Start with F-01,
+   as decided in [DD-25](architecture.md#design-decision-log), and F-02. F-08 and F-31 need no answers. F-19 needs decision 2 and F-04
+   decision 3.
 2. **More [tests](maintenance-plan.md#7-test-the-important-functionality),** with each fix.
 
 What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
@@ -46,7 +47,7 @@ What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
 - Look at the open [code scanning alerts](https://github.com/jstoops/prostore/security/code-scanning) for `main`. A cloud session isn't
   allowed to read them, only whether a pull request adds new ones. The one reported on 2026-12-25 is fixed in the code of `main`
   (S-18 in the private findings): check that GitHub closed it. Tell the session about any others.
-- Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer): 1 to 3 first.
+- Answer the [decisions](maintenance-plan.md#decisions-for-the-maintainer): 2 and 3 first.
 
 ## Before ending a session
 

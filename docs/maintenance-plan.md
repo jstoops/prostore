@@ -166,7 +166,7 @@ PostgreSQL. "Read" means it was found in the code and still needs reproducing.
 
 | ID | Problem | How it was found | Fix |
 |---|---|---|---|
-| F-01 | Stock is checked when an order is placed, but only taken when it's paid. Two shoppers can still order the last one, and stock goes to -1 | Seen | Take the stock in the order's transaction, with an update that only matches when there is enough. Then unpaid orders must be cancellable and expire (see [decision 1](#decisions-for-the-maintainer)) |
+| F-01 | Stock is checked when an order is placed, but only taken when it's paid. Two shoppers can still order the last one, and stock goes to -1 | Seen | Take the stock in the order's transaction, with an update that only matches when there is enough. Then cancel unpaid PayPal and Stripe orders after 24 hours, and put their stock back ([DD-25](architecture.md#design-decision-log)) |
 | F-02 | Sending Place Order twice makes two orders from one cart. The button never shows that it's busy, because `useFormStatus` doesn't work with `onSubmit` | Seen | Claim the cart in the transaction, and disable the button |
 | F-03 | **Fixed** with prices and quantities. If placing the order failed, the shopper saw nothing | Read | It's shown as a toast |
 | F-04 | Deleting a product removes its lines from past orders, and deleting an account removes its orders | Seen | Keep the orders: `onDelete: SetNull` or `Restrict`, with a migration |
@@ -358,7 +358,6 @@ When one is decided, move the answer to the document it belongs to.
 
 | # | Decision | Suggested | Needed for |
 |---|---|---|---|
-| 1 | Take stock when an order is placed, and let unpaid orders be cancelled and expire? Cash on delivery orders shouldn't expire | Yes, after 24 hours | F-01 |
 | 2 | Guest cart and saved cart at sign-in: merge, or keep the guest cart as now? | Merge | F-19 |
 | 3 | Deleting an account: keep its orders without the name, or refuse to delete? | Keep them | F-04 |
 | 5 | Are the problem and business requirements in the [specification](specification.md) right? They were worked out from the code | | the specification |
