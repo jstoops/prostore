@@ -51,6 +51,7 @@ PurchaseReceiptEmail.PreviewProps = {
     })),
     isDelivered: true,
     deliveredAt: new Date(),
+    cancelledAt: null,
     isPaid: true,
     paidAt: new Date(),
     paymentResult: {

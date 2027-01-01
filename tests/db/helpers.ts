@@ -94,6 +94,7 @@ export async function makeCart(userId: string, ...lines: Line[]) {
   });
 }
 
+// Placed without taking stock, as orders once were
 export async function makeOrder(
   userId: string,
   paymentMethod: string,
@@ -115,11 +116,13 @@ export const stockOf = async (id: string) =>
   (await db.product.findUniqueOrThrow({ where: { id } })).stock;
 
 // Makes several calls really happen at the same moment: another connection
-// keeps the rows locked until every call is waiting for them
+// keeps the rows locked until every call is waiting for them. With `apart`, in
+// milliseconds, they get their turn in the order given
 export async function together<T>(
   table: 'Cart' | 'Order' | 'Product',
   ids: string[],
-  calls: (() => Promise<T>)[]
+  calls: (() => Promise<T>)[],
+  apart = 0
 ): Promise<PromiseSettledResult<T>[]> {
   let results: Promise<PromiseSettledResult<T>[]> = Promise.resolve([]);
 
@@ -130,7 +133,12 @@ export async function together<T>(
           `SELECT id FROM "${table}" WHERE id = ANY($1::uuid[]) FOR UPDATE`,
           ids
         );
-        results = Promise.allSettled(calls.map((call) => call()));
+        results = Promise.allSettled(
+          calls.map(async (call, i) => {
+            await new Promise((resolve) => setTimeout(resolve, i * apart));
+            return call();
+          })
+        );
         await untilWaiting(calls.length);
       },
       { timeout: 10_000 }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { UserError } from './errors';
 import { prisma } from '@/db/prisma';
 import { sendPurchaseReceipt } from '@/email';
+import { inStockOrder } from './stock';
 import { PaymentResult, ShippingAddress } from '@/types';
 
 // A payment that this order can't take. Trying again won't help
@@ -44,6 +45,8 @@ export async function updateOrderToPaid({
     throw new PaymentError('Order is already paid');
   }
 
+  if (order.cancelledAt) throw new PaymentError('Order was cancelled');
+
   if (
     paymentResult &&
     (currency?.toUpperCase() !== 'USD' ||
@@ -52,25 +55,22 @@ export async function updateOrderToPaid({
     throw new PaymentError("The payment doesn't match the order's total");
   }
 
-  // Transaction to update order and account for product stock
   const updated = await prisma.$transaction(async (tx) => {
-    // Set the order to paid, unless another payment just did
+    // Set the order to paid, unless it was just paid or cancelled
     const { count } = await tx.order.updateMany({
-      where: { id: orderId, isPaid: false },
+      where: { id: orderId, isPaid: false, cancelledAt: null },
       data: {
         isPaid: true,
         paidAt: new Date(),
         paymentResult,
+        stockTaken: true,
       },
     });
     if (count === 0) return false;
 
-    // Take the stock, always in the same order of products. Two payments at
-    // the same moment could otherwise each wait for the other
-    const items = order.orderitems.toSorted((a, b) =>
-      a.productId < b.productId ? -1 : 1
-    );
-    for (const item of items) {
+    // Orders take their stock when they're placed, except those from before
+    // that was so
+    for (const item of order.stockTaken ? [] : inStockOrder(order.orderitems)) {
       await tx.product.update({
         where: { id: item.productId },
         data: { stock: { increment: -item.qty } },
@@ -80,7 +80,7 @@ export async function updateOrderToPaid({
     return true;
   });
 
-  // Look again at who paid it
+  // Look again at what happened to it
   if (!updated) return updateOrderToPaid({ orderId, paymentResult, currency });
 
   // Get updated order after transaction
@@ -101,4 +101,61 @@ export async function updateOrderToPaid({
       paymentResult: updatedOrder.paymentResult as PaymentResult,
     },
   });
+}
+
+type PayPalPayment = {
+  id?: string;
+  status?: string;
+  payer?: { email_address?: string };
+  purchase_units?: {
+    payments?: {
+      captures?: {
+        status: string;
+        amount?: { value: string; currency_code: string };
+      }[];
+    };
+  }[];
+} | null;
+
+// Marks an order as paid with what PayPal says about its payment. PayPal may
+// have the money already, so what goes wrong is logged
+export async function recordPayPalPayment(
+  orderId: string,
+  paypalId: string,
+  payment: PayPalPayment
+) {
+  try {
+    const capture = payment?.purchase_units?.[0]?.payments?.captures?.[0];
+
+    // PayPal can complete its order while the money is still pending
+    if (
+      payment?.id !== paypalId ||
+      payment.status !== 'COMPLETED' ||
+      capture?.status !== 'COMPLETED'
+    ) {
+      throw new UserError(
+        'PayPal has not completed the payment. Please contact us before you pay again'
+      );
+    }
+
+    await updateOrderToPaid({
+      orderId,
+      currency: capture.amount?.currency_code,
+      paymentResult: {
+        id: payment.id,
+        status: payment.status,
+        email_address: payment.payer?.email_address ?? '',
+        pricePaid: capture.amount?.value ?? '',
+      },
+    });
+  } catch (error) {
+    console.error(
+      'PayPal payment not used:',
+      paypalId,
+      'order:',
+      orderId,
+      error
+    );
+    throw error;
+  }
 }

@@ -15,14 +15,16 @@ Give the new session access to both repositories, `prostore` and `security-advis
 > private `security-advisory` repository. Tell me which decisions block the first step, then start on it. Make one pull request
 > for each area, and never describe an unfixed weakness in the public repository.
 
-## Where it stopped (2026-12-31)
+## Where it stopped (2027-01-01)
 
 - **Merged:** the review and these documents (#3), the build fix, CI and CodeQL (#4), package updates (#5), Zod 4 (#6), checks of
   the caller in every server action (#7), prices and quantities (#11), payments (#12), accounts and sessions (#14), and data sent to the browser, uploads, browser protections and
   input (#15). That's all the security fixes in the code.
 - **On the QA site** since 2026-12-31: all of it (`99ade41`, #16). Merging to `main` deploys again.
-- **In review:** task 5 (#17), the database tests, a CI job for them, and a fix for payments at the same moment.
-- **Checks:** lint, types, 342 unit tests, 34 database tests and the build pass. `npm audit` has nothing high or critical.
+- **Merged 2027-01-01:** the database tests (#17).
+- **On the branch:** F-01 and F-02. Stock is taken when an order is placed, unpaid orders are cancelled, and one cart makes one order.
+  **Before merging,** the maintainer runs the migration on QA and sets `CRON_SECRET`.
+- **Checks:** lint, types, 352 unit tests, 52 database tests and the build pass. `npm audit` has nothing high or critical.
 - **The [UAT script](uat-script.md) has never been done.** It's the first test with Neon itself, and with PayPal, Stripe and uploads
   under the new content policy.
 - **The original [implementation-plan.md](implementation-plan.md) is in** (#9), as rough notes. Parts are out of date, so don't
@@ -32,16 +34,16 @@ Give the new session access to both repositories, `prostore` and `security-advis
 
 In this order, one pull request each:
 
-1. **The [functionality issues](maintenance-plan.md#6-fix-the-functionality-issues),** orders and stock first. Start with F-01,
-   as decided in [DD-25](architecture.md#design-decision-log), and F-02. F-08 and F-31 need no answers. F-19 needs decision 2 and F-04
-   decision 3.
+1. **The [functionality issues](maintenance-plan.md#6-fix-the-functionality-issues),** F-31 and F-08 first. They need no answers.
+   F-19 needs decision 2 and F-04 decision 3.
 2. **More [tests](maintenance-plan.md#7-test-the-important-functionality),** with each fix.
 
 What comes after is in the plan's [next steps](maintenance-plan.md#next-steps).
 
 **Only the maintainer can do these:**
 
-- [A ruleset on `main`](maintenance-plan.md#2-add-ci) that requires the CI jobs. Until then, a failing check doesn't stop a merge.
+- Add the required checks to the [ruleset on `main`](maintenance-plan.md#2-add-ci). It blocks deletion and force pushes since 2027-01-01,
+  but a failing check doesn't stop a merge yet.
 - Do the [UAT script](uat-script.md) on the QA site. Only that shows whether PayPal and Stripe work with the new content policy.
 - The [settings checklist](security-review.md#4-settings-outside-the-code).
 - Look at the open [code scanning alerts](https://github.com/jstoops/prostore/security/code-scanning) for `main`. A cloud session isn't

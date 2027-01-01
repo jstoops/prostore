@@ -30,6 +30,7 @@ export type Order = z.infer<typeof insertOrderSchema> & {
   paidAt: Date | null;
   isDelivered: boolean;
   deliveredAt: Date | null;
+  cancelledAt: Date | null;
   orderitems: OrderItem[];
   user: { name: string; email: string };
   paymentResult: PaymentResult;

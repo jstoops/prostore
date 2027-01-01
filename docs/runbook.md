@@ -46,6 +46,7 @@ with `NEXT_PUBLIC_` is built into the pages, so anyone can read it, and changing
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe, for the page | for Stripe |
 | `STRIPE_SECRET_KEY` | Stripe, for the server | **always**: the build fails without it |
 | `STRIPE_WEBHOOK_SECRET` | proves that a webhook is from Stripe | for Stripe; each endpoint has its own |
+| `CRON_SECRET` | lets Vercel's schedule cancel unpaid orders. Any random text of 16 characters or more | yes: without it no order is cancelled |
 | `RESEND_API_KEY` | sends the receipts | **always**: the build fails without it |
 | `SENDER_EMAIL` | the receipts' sender | `onboarding@resend.dev` when unset, which is only for testing |
 | `UPLOADTHING_TOKEN` | product pictures | for uploads |
@@ -239,8 +240,20 @@ another host, add it there. A carousel product without a banner shows no picture
 
 ### A product's stock is below zero
 
-It was paid for more times than there were items (F-01). Refund the last order or restock, and correct the
-number under Admin, Products.
+An order from before 2027, which took its stock when it was paid, was paid after the items were gone. Refund it or restock, and
+correct the number under Admin, Products.
+
+### Unpaid orders aren't cancelled
+
+In Vercel, Settings, Cron Jobs, the job `/api/cron/cancel-orders` must be there, and its log must show `Unpaid orders:` once a day,
+with how many were cancelled and kept. †
+
+- **Answer 401,** or `CRON_SECRET is not set`: set it, then deploy again.
+- **`Unpaid order not cancelled, it has a payment`:** Stripe has the money, or it's on its way. If it stays so, see
+  [A Stripe order stays unpaid](#a-stripe-order-stays-unpaid).
+- **`PayPal payment not used`:** PayPal has the money, but the order couldn't be marked as paid. Look the payment up at PayPal.
+
+**A payment arrived for a cancelled order** (`Order was cancelled` in the log): refund it at Stripe, and tell the shopper.
 
 ## Log
 
@@ -249,6 +262,7 @@ site or a database. Never a password, key, address or email.
 
 | Date | What | Where | Commit | Who | Result |
 |---|---|---|---|---|---|
+| 2027-01-01 | Deployed the database tests (#17) | QA | `160554e` | the maintainer | merged |
 | 2026-12-31 | Deployed `main`, the first time since 2025-03-27 | QA | `99ade41` | the maintainer | deployed; UAT script to do |
 | 2026-12-31 | Changed the keys and secrets, also the Stripe webhook's, and marked them sensitive. Revoked the old ones | QA | | the maintainer | done |
 | 2026-12-31 | Loaded the sample data, with new passwords | QA database | | the maintainer | done |

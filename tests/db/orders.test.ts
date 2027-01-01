@@ -25,6 +25,7 @@ import {
   makeCart,
   makeProduct,
   makeUser,
+  stockOf,
   together,
 } from './helpers';
 import { address } from '../fixtures';
@@ -33,6 +34,18 @@ beforeEach(emptyDatabase);
 afterAll(disconnect);
 
 const order = (userId: string) => as({ userId }, createOrder);
+
+// Where each shopper is sent, without the order's number
+const answers = (
+  results: PromiseSettledResult<Awaited<ReturnType<typeof createOrder>>>[]
+) =>
+  results
+    .map((x) =>
+      x.status === 'fulfilled'
+        ? x.value.redirectTo?.replace(/^\/order\/.*/, '/order')
+        : String(x.reason)
+    )
+    .sort();
 
 describe('placing an order', () => {
   it('saves the order with its items and empties the cart', async () => {
@@ -114,37 +127,76 @@ describe('placing an order', () => {
     await expect(db.order.count()).resolves.toBe(0);
     await expect(db.orderItem.count()).resolves.toBe(0);
     expect((await db.cart.findFirstOrThrow()).items).toHaveLength(2);
+    await expect(stockOf(shirt.id)).resolves.toBe(5);
   });
 
-  // Known problems, in docs/maintenance-plan.md. When one is fixed its test
-  // fails here: then change `it.failing` to `it`
+  it('takes the items out of stock', async () => {
+    const user = await makeUser();
+    const shirt = await makeProduct({ stock: 5 });
+    await makeCart(user.id, [shirt.id, 2]);
 
-  it.failing('F-01: sells the last one only once', async () => {
+    await order(user.id);
+
+    await expect(stockOf(shirt.id)).resolves.toBe(3);
+  });
+
+  it('sells the last one only once, also at the same moment', async () => {
     const shirt = await makeProduct({ stock: 1 });
     const [jane, joe] = [await makeUser(), await makeUser()];
     await makeCart(jane.id, [shirt.id, 1]);
     await makeCart(joe.id, [shirt.id, 1]);
 
-    await order(jane.id);
-    await order(joe.id);
+    const results = await together(
+      'Product',
+      [shirt.id],
+      [() => order(jane.id), () => order(joe.id)]
+    );
 
+    expect(answers(results)).toEqual(['/cart', '/order']);
     await expect(db.order.count()).resolves.toBe(1);
+    await expect(stockOf(shirt.id)).resolves.toBe(0);
+
+    // The other shopper keeps an empty cart, not an order
+    const carts = await db.cart.findMany();
+    expect(carts.map((cart) => cart.items)).toEqual([[], []]);
   });
 
-  it.failing(
-    'F-02: makes one order when Place Order is sent twice',
-    async () => {
-      const user = await makeUser();
-      const shirt = await makeProduct();
-      const cart = await makeCart(user.id, [shirt.id, 1]);
+  it('gives all items or none when one of them is just sold out', async () => {
+    const [shirt, hat] = [
+      await makeProduct({ stock: 5 }),
+      await makeProduct({ stock: 1 }),
+    ];
+    const [jane, joe] = [await makeUser(), await makeUser()];
+    await makeCart(jane.id, [shirt.id, 1], [hat.id, 1]);
+    await makeCart(joe.id, [hat.id, 1], [shirt.id, 1]);
 
-      await together(
-        'Cart',
-        [cart.id],
-        [() => order(user.id), () => order(user.id)]
-      );
+    const results = await together(
+      'Product',
+      [shirt.id, hat.id],
+      [() => order(jane.id), () => order(joe.id)]
+    );
 
-      await expect(db.order.count()).resolves.toBe(1);
-    }
-  );
+    expect(answers(results)).toEqual(['/cart', '/order']);
+    await expect(stockOf(shirt.id)).resolves.toBe(4);
+    await expect(stockOf(hat.id)).resolves.toBe(0);
+    // The shirt is still in the other cart
+    const left = (await db.cart.findMany()).flatMap((cart) => cart.items);
+    expect(left).toEqual([expect.objectContaining({ productId: shirt.id })]);
+  });
+
+  it('makes one order when Place Order is sent twice', async () => {
+    const user = await makeUser();
+    const shirt = await makeProduct({ stock: 5 });
+    const cart = await makeCart(user.id, [shirt.id, 1]);
+
+    const results = await together(
+      'Cart',
+      [cart.id],
+      [() => order(user.id), () => order(user.id)]
+    );
+
+    expect(answers(results)).toEqual(['/order', '/user/orders']);
+    await expect(db.order.count()).resolves.toBe(1);
+    await expect(stockOf(shirt.id)).resolves.toBe(4);
+  });
 });

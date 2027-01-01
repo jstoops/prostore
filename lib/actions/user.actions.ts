@@ -15,6 +15,7 @@ import { prisma } from '@/db/prisma';
 import { formatError, pageRange } from '../utils';
 import { ShippingAddress } from '@/types';
 import { PAGE_SIZE } from '../constants';
+import { releaseOrder } from '../stock';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
@@ -231,6 +232,13 @@ export async function getAllUsers({
 export async function deleteUser(id: string) {
   try {
     await assertAdmin();
+
+    // Deleting the user deletes their orders
+    const unpaid = await prisma.order.findMany({
+      where: { userId: id, isPaid: false, stockTaken: true },
+      select: { id: true },
+    });
+    for (const order of unpaid) await releaseOrder(order.id);
 
     await prisma.user.delete({ where: { id } });
 

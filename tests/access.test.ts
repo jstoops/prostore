@@ -177,9 +177,11 @@ describe('the list', () => {
 
   it('has every route', () => {
     // Each checks its caller: NextAuth's own, uploads (uploadthing-core.test.ts),
-    // and Stripe's signature (stripe-webhook.test.ts)
+    // Stripe's signature (stripe-webhook.test.ts), and the secret of Vercel's
+    // schedule (cancel-orders.test.ts)
     expect(files.filter((file) => /route\.tsx?$/.test(file)).sort()).toEqual([
       join('app', 'api', 'auth', '[...nextauth]', 'route.ts'),
+      join('app', 'api', 'cron', 'cancel-orders', 'route.ts'),
       join('app', 'api', 'uploadthing', 'route.ts'),
       join('app', 'api', 'webhooks', 'stripe', 'route.ts'),
     ]);

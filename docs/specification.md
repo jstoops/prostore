@@ -106,7 +106,7 @@ The shop doesn't do these today:
 | FR-23 | The shopper sees the items, shipping, tax and total before placing the order. If a price or the stock has changed since, the cart is updated and shown again, and no order is made | BR-03 | [orders]: “updates the cart and makes no order for a price”<br>UAT 12 | F-13 |
 | FR-24 | Shipping costs $10, or nothing when the items come to more than $100. Tax is 15% of the items | BR-03 | [cart]: “charges shipping below or at $100 and tax of 15%”<br>[cart]: “drops shipping once the items total is over $100” | |
 | FR-25 | Placing an order records its items and address, and empties the cart, all or nothing. It makes one order, and a failure is shown | BR-03 | [orders]: “creates the order, copies cart lines, and clears the cart”<br>[orders]: “sends shoppers back when checkout data is incomplete”<br>UAT 13 | F-02 |
-| FR-26 | Placing an order takes its items out of stock. An order for more than is in stock is refused | BR-05 | [orders]: “updates the cart and makes no order for a quantity above the stock” (only the refusal) | F-01 |
+| FR-26 | Placing an order takes its items out of stock. An order for more than is in stock is refused | BR-05 | [orders]: “updates the cart and makes no order for a quantity above the stock”<br>[placing orders, database]: “takes the items out of stock”<br>[placing orders, database]: “sells the last one only once, also at the same moment”<br>UAT 16 | |
 
 ### Payment
 
@@ -115,7 +115,7 @@ The shop doesn't do these today:
 | FR-30 | The shopper can pay with PayPal from the order page, in US dollars, for the order's total | BR-04 | [orders]: “creates a PayPal order and stores the id”<br>[orders]: “captures a completed PayPal payment and marks the order paid”<br>[orders]: “takes no money unless the payment is the one kept on an unpaid PayPal order”<br>[PayPal]: “creates a capture order for the given price”<br>UAT 14, 15 | F-30 |
 | FR-31 | The shopper can pay by card with Stripe from the order page. Stripe's webhook marks the order paid | BR-04 | [webhook]: “marks the order paid when a charge succeeds”<br>[webhook]: “ignores other event types”<br>[Stripe]: “uses the same payment again when the page is opened again”<br>UAT 19 | |
 | FR-32 | With cash on delivery, an admin records the payment. Other orders can't be marked paid by hand | BR-04 | [orders]: “only lets an admin mark cash orders as paid”<br>[orders]: “marks a cash order paid without a payment result”<br>UAT 23 | |
-| FR-33 | Paying lowers the stock of each item, together with marking the order paid | BR-05 | [orders]: “captures a completed PayPal payment and marks the order paid”<br>UAT 16 | To change with F-01 |
+| FR-33 | An order that is paid online must be paid within 24 hours. Otherwise it's cancelled, and its items are put back in stock. Cash on delivery orders stay | BR-05 | [unpaid orders, database]: “leaves new, paid and cash on delivery orders”<br>[unpaid orders, database]: “keeps an order with a Stripe payment, or when Stripe does not answer”<br>[orders]: “takes no PayPal payment after 24 hours, or for a cancelled order” | Stock can be held for up to 2 days |
 | FR-34 | The shopper gets a receipt by email when the order is paid | BR-06 | [email]: “sends an order confirmation to the buyer”<br>UAT 15 | F-08 |
 
 ### Orders
@@ -165,7 +165,7 @@ table in [`access.test.ts`](../tests/access.test.ts), and UAT 25 to 28.
 | ID | Requirement | For | Tested by | Gap |
 |---|---|---|---|---|
 | NFR-20 | Money is rounded to the cent | BR-03 | [utils]: “rounds numbers and numeric strings to two decimal places” | |
-| NFR-21 | Orders and payments at the same moment never oversell, order twice or pay twice | BR-04, BR-05 | [orders]: “accepts the same payment twice, and refuses a second one”<br>[orders]: “takes no stock when another payment arrives first”<br>[payments, database]: “accepts one of two payments at the same moment”<br>[payments, database]: “accepts two orders of the same products, listed the other way round, at the same moment” | F-01, F-02, F-31 |
+| NFR-21 | Orders and payments at the same moment never oversell, order twice or pay twice | BR-04, BR-05 | [orders]: “accepts the same payment twice, and refuses a second one”<br>[orders]: “takes no stock when another payment arrives first”<br>[payments, database]: “accepts one of two payments at the same moment”<br>[payments, database]: “accepts two orders of the same products, listed the other way round, at the same moment”<br>[placing orders, database]: “makes one order when Place Order is sent twice” | F-31 |
 | NFR-22 | If PayPal, Stripe or Resend can't be reached, the shopper is told and no order is lost | BR-09 | [orders]: “reports a missing order or a PayPal failure”<br>[webhook]: “fails when the order could not be saved, so that Stripe sends it again” | F-08, F-30 |
 | NFR-23 | An address that isn't valid shows "not found", not an error | BR-09 | None | F-14 |
 | NFR-25 | Orders and accounts can be restored after a failure | BR-09 | **Not tested.** No target yet | |
@@ -224,6 +224,8 @@ What the shop does wrong is in the Gap columns above, and the order to fix it in
 [email]: ../tests/email.test.ts
 [orders]: ../tests/order.actions.test.ts
 [payments, database]: ../tests/db/payments.test.ts
+[placing orders, database]: ../tests/db/orders.test.ts
+[unpaid orders, database]: ../tests/db/unpaid-orders.test.ts
 [PayPal]: ../tests/paypal.unit.test.ts
 [products]: ../tests/product.actions.test.ts
 [reviews]: ../tests/review.actions.test.ts

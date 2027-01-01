@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, formatDateTime, formatId } from '@/lib/utils';
+import { PAYMENT_HOURS } from '@/lib/constants';
 import { Order } from '@/types';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -32,11 +33,13 @@ import StripePayment from './stripe-payment';
 
 const OrderDetailsTable = ({
   order,
+  canBePaid,
   paypalClientId,
   isAdmin,
   stripeClientSecret,
 }: {
   order: Omit<Order, 'paymentResult' | 'userId' | 'user'>;
+  canBePaid: boolean;
   paypalClientId: string;
   isAdmin: boolean;
   stripeClientSecret: string | null;
@@ -155,7 +158,9 @@ const OrderDetailsTable = ({
                   Paid at {formatDateTime(paidAt!).dateTime}
                 </Badge>
               ) : (
-                <Badge variant='destructive'>Not paid</Badge>
+                <Badge variant='destructive'>
+                  {canBePaid ? 'Not paid' : 'Cancelled: not paid in time'}
+                </Badge>
               )}
             </CardContent>
           </Card>
@@ -237,8 +242,15 @@ const OrderDetailsTable = ({
                 <div>{formatCurrency(totalPrice)}</div>
               </div>
 
+              {canBePaid && paymentMethod !== 'CashOnDelivery' && (
+                <p className='text-sm'>
+                  Please pay within {PAYMENT_HOURS} hours of ordering. After
+                  that, the order is cancelled.
+                </p>
+              )}
+
               {/* PayPal Payment */}
-              {!isPaid && paymentMethod === 'PayPal' && (
+              {canBePaid && paymentMethod === 'PayPal' && (
                 <div>
                   <PayPalScriptProvider options={{ clientId: paypalClientId }}>
                     <PrintLoadingState />
@@ -251,7 +263,7 @@ const OrderDetailsTable = ({
               )}
 
               {/* Stripe Payment */}
-              {!isPaid && paymentMethod === 'Stripe' && stripeClientSecret && (
+              {canBePaid && paymentMethod === 'Stripe' && stripeClientSecret && (
                 <StripePayment
                   priceInCents={Number(order.totalPrice) * 100}
                   orderId={order.id}
@@ -259,14 +271,14 @@ const OrderDetailsTable = ({
                 />
               )}
 
-              {!isPaid && paymentMethod === 'Stripe' && !stripeClientSecret && (
+              {canBePaid && paymentMethod === 'Stripe' && !stripeClientSecret && (
                 <p>
                   Your payment is being processed. Reload this page in a moment.
                 </p>
               )}
 
               {/* Cash On Delivery */}
-              {isAdmin && !isPaid && paymentMethod === 'CashOnDelivery' && (
+              {isAdmin && canBePaid && paymentMethod === 'CashOnDelivery' && (
                 <MarkAsPaidButton />
               )}
               {isAdmin && isPaid && !isDelivered && <MarkAsDeliveredButton />}

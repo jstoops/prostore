@@ -5,6 +5,7 @@ import OrderDetailsTable from './order-details-table';
 import { ShippingAddress } from '@/types';
 import { isAdmin, requireSignIn } from '@/lib/auth-guard';
 import { getStripeClientSecret } from '@/lib/stripe';
+import { paymentEnded } from '@/lib/unpaid-orders';
 
 export const metadata: Metadata = {
   title: 'Order Details',
@@ -22,10 +23,10 @@ const OrderDetailsPage = async (props: {
   const order = await getOrderById(id);
   if (!order) notFound();
 
+  const canBePaid = !order.isPaid && !paymentEnded(order);
   let client_secret = null;
 
-  // Check if not paid and using stripe
-  if (order.paymentMethod === 'Stripe' && !order.isPaid) {
+  if (order.paymentMethod === 'Stripe' && canBePaid) {
     client_secret = await getStripeClientSecret(order);
   }
 
@@ -35,6 +36,7 @@ const OrderDetailsPage = async (props: {
         ...order,
         shippingAddress: order.shippingAddress as ShippingAddress,
       }}
+      canBePaid={canBePaid}
       stripeClientSecret={client_secret}
       paypalClientId={process.env.PAYPAL_CLIENT_ID || 'sb'}
       isAdmin={await isAdmin()}

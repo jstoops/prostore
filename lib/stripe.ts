@@ -34,7 +34,7 @@ export async function getStripeClientSecret(order: StripeOrder) {
   );
 
   await prisma.order.updateMany({
-    where: { id: order.id, isPaid: false },
+    where: { id: order.id, isPaid: false, cancelledAt: null },
     data: {
       paymentResult: {
         id: payment.id,
@@ -46,6 +46,20 @@ export async function getStripeClientSecret(order: StripeOrder) {
   });
 
   return payment.client_secret;
+}
+
+// Returns false when the payment was made, or is on its way
+export async function cancelStripePayment(id: string) {
+  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
+  const payment = await findPayment(stripe, id);
+
+  if (!payment || payment.status === 'canceled') return true;
+  if (payment.status === 'succeeded' || payment.status === 'processing') {
+    return false;
+  }
+
+  await stripe.paymentIntents.cancel(id);
+  return true;
 }
 
 // Undefined when Stripe doesn't know it, such as after changing accounts

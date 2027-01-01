@@ -76,12 +76,14 @@ stateDiagram-v2
   Unpaid --> Paid: admin records cash on delivery
   Paid --> Delivered: admin marks it delivered
   Delivered --> [*]
+  Unpaid --> Cancelled: not paid online within 24 hours
+  Cancelled --> [*]
   Unpaid --> [*]: admin deletes it
 ```
 
-Stock goes down when an order is **paid**, not when it's placed. An order can't be cancelled, and an
-unpaid one stays for ever unless an admin deletes it. Changing this is
-[F-01](maintenance-plan.md#6-fix-the-functionality-issues) in the plan.
+Stock goes down when an order is **placed**, in the same transaction, so the last item is sold once. An order that is paid online must
+be paid within 24 hours. After that it can't be paid, and a job that runs once a day cancels it and puts its stock back. Cash on
+delivery orders stay until an admin deletes them. Deleting an unpaid order puts its stock back too.
 
 With cash on delivery, the shop records the cash before the delivery: only a paid order can be
 marked delivered.
@@ -142,6 +144,7 @@ must check for itself who is asking (NFR-04).
 | Checks on input | [`lib/validators.ts`](../lib/validators.ts); the types come from them ([`types/`](../types)) |
 | Sign-in and sessions | [`auth.ts`](../auth.ts), [`auth.config.ts`](../auth.config.ts), [`middleware.ts`](../middleware.ts), [`lib/auth-guard.ts`](../lib/auth-guard.ts) |
 | Payments | [`lib/paypal.ts`](../lib/paypal.ts), [Stripe webhook](../app/api/webhooks/stripe/route.ts) |
+| Stock, and unpaid orders | [`lib/stock.ts`](../lib/stock.ts), [`lib/unpaid-orders.ts`](../lib/unpaid-orders.ts), [the daily job](../app/api/cron/cancel-orders/route.ts) |
 | Uploads | [`app/api/uploadthing/`](../app/api/uploadthing) |
 | Email | [`email/`](../email) |
 | Database | [`prisma/schema.prisma`](../prisma/schema.prisma), [`db/prisma.ts`](../db/prisma.ts) |
@@ -296,7 +299,7 @@ sequenceDiagram
   Server->>PayPal: take the money
   PayPal-->>Server: result
   Server->>Server: completed, for the whole total, in US dollars
-  Server->>DB: mark paid and lower the stock, together
+  Server->>DB: mark paid
   Server-->>Shopper: receipt by email
 ```
 
@@ -317,7 +320,7 @@ sequenceDiagram
   Stripe-->>Shopper: back to the thank-you page
   Stripe->>Hook: charge.succeeded, signed
   Hook->>Hook: check the signature, the total and the currency
-  Hook->>DB: mark paid and lower the stock, together
+  Hook->>DB: mark paid
 ```
 
 **Cash on delivery:** an admin selects Mark as Paid on the order page.
@@ -325,6 +328,10 @@ sequenceDiagram
 The shop never sees a card number. All three end in `updateOrderToPaid` in
 [`lib/orders.ts`](../lib/orders.ts), which the browser can't call. It marks an
 order paid once: the same payment reported again changes nothing, and any other is refused and logged.
+
+**Before an order is cancelled,** the job makes sure that it can't be paid any more. It cancels the Stripe payment, and asks PayPal
+whether the money was taken. An order with a payment is kept, or marked paid. There is an extra hour after the 24, for a payment
+that was started just in time.
 
 ## Physical architecture
 
@@ -357,9 +364,9 @@ flowchart TB
 ```
 
 - **Vercel** builds and deploys each push to `main`. Other branches get a preview of their own.
-- **Neon** is reached over WebSockets, because functions start and stop often. A plain PostgreSQL can't be
-  used without changing `db/prisma.ts`.
-- **In development,** `next dev` runs everything on port 3000. It still needs a Neon database. Stripe
+- **Neon** is reached over WebSockets, because functions start and stop often. A plain PostgreSQL can be
+  used with `DATABASE_DRIVER=postgres`.
+- **In development,** `next dev` runs everything on port 3000. It needs a Neon database, or a plain PostgreSQL. Stripe
   reaches a computer only through Stripe's command-line tool.
 
 **Limits of this setup:**
@@ -392,7 +399,7 @@ wrote the reason down, and it isn't guessed here.
 | DD-08 | Original | PayPal, Stripe and cash on delivery | Not recorded | Two providers to test and look after | In use |
 | DD-09 | Original | Stripe reports payments by webhook | Not recorded | Each site needs its own endpoint and secret | In use |
 | DD-10 | Original | Pictures are kept by UploadThing | Not recorded | The app needs no storage. Its host must be allowed in `lib/images.ts` | In use |
-| DD-11 | Original | Stock goes down on payment | Not recorded | Two shoppers can order the last item | To be replaced by DD-25 |
+| DD-11 | Original | Stock goes down on payment | Not recorded | Two shoppers can order the last item | Replaced by DD-25 |
 | DD-12 | 2026-10-05 | Coverage minimums, on logic only | UI primitives are generated ([#1](https://github.com/jstoops/prostore/pull/1)) | Pages aren't measured yet | In use |
 | DD-13 | 2026-10-05 | A patched copy of `braces` in `vendor/` | No fixed version existed ([#2](https://github.com/jstoops/prostore/pull/2)) | To remove when there is one | In use |
 | DD-14 | 2026-12-31 | `DATABASE_DRIVER=postgres` connects to a plain PostgreSQL. Without it, Neon is used | The queries can be tested, and the shop run without Neon | Neon's own connection isn't tested. Hosted sites must not set it | In use |
@@ -406,4 +413,5 @@ wrote the reason down, and it isn't guessed here.
 | DD-22 | 2026-12-31 | Vercel's firewall counts attempts to sign in, by network address and by account. The code asks it before checking a password | It needs no other service. A rule on the page's address alone would miss the other ways to sign in | Someone can keep an account from signing in for 10 minutes at a time. Counts are kept for each of Vercel's regions. If the firewall doesn't answer, people can still sign in | In use, once [the rule](runbook.md#limit-sign-in-attempts) is made |
 | DD-23 | 2026-12-31 | Security headers are set in `next.config.ts`, the same for every address. The content policy names the hosts of PayPal, Stripe and UploadThing, and allows inline scripts | Next.js needs inline scripts, or a code made for each request, which would make every page dynamic and must reach PayPal's and Stripe's scripts too | A new outside service must be added to `lib/security-headers.ts` | In use |
 | DD-24 | 2026-12-31 | Only a `UserError` shows its own message. Any other error is logged, and the user sees a general message | Messages from the database and other services say how the shop is built | New messages for users need `UserError`, or nobody sees them | In use |
-| DD-25 | 2027-01-01 | Stock goes down when an order is placed. PayPal and Stripe orders that aren't paid within 24 hours are cancelled, and their stock is put back. Cash on delivery orders don't expire | Nobody pays for something that is sold out | Unpaid orders hold stock for up to 24 hours. Something must run regularly to cancel them, and a payment that arrives late must be handled | Decided by the maintainer; to do with [F-01](maintenance-plan.md#6-fix-the-functionality-issues) |
+| DD-25 | 2027-01-01 | Stock goes down when an order is placed. PayPal and Stripe orders that aren't paid within 24 hours are cancelled by a daily job, and their stock is put back. Cash on delivery orders don't expire | Nobody pays for something that is sold out. Vercel's free plan runs a job once a day at most | Unpaid orders can hold stock for up to 2 days: 24 hours, then until the next job. On a paid plan, `vercel.json` can run it each hour | In use |
+| DD-26 | 2027-01-01 | `stockTaken` on an order says whether it holds stock | Orders from before DD-25 took none until they were paid, and stock must be put back only once | Those orders still take their stock when they're paid | In use |

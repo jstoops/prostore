@@ -77,6 +77,8 @@ const AdminOrdersPage = async (props: {
                 <TableCell>
                   {order.isPaid && order.paidAt
                     ? formatDateTime(order.paidAt).dateTime
+                    : order.cancelledAt
+                    ? 'Cancelled'
                     : 'Not Paid'}
                 </TableCell>
                 <TableCell>

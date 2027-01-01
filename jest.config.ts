@@ -37,7 +37,13 @@ const config: Config = {
   coverageDirectory: 'coverage',
 
   // An array of regexp pattern strings used to skip coverage collection
-  coveragePathIgnorePatterns: ['/node_modules/', 'lib/uploadthing.ts'],
+  // The last two are tested with a real database, in tests/db
+  coveragePathIgnorePatterns: [
+    '/node_modules/',
+    'lib/uploadthing.ts',
+    'lib/stock.ts',
+    'lib/unpaid-orders.ts',
+  ],
 
   // Indicates which provider should be used to instrument code for coverage
   coverageProvider: 'v8',

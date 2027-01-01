@@ -26,6 +26,17 @@ export const paypal = {
 
     return handleResponse(response);
   },
+  // Null when PayPal doesn't know it, such as when it's too old
+  getOrder: async function getOrder(orderId: string) {
+    const accessToken = await generateAccessToken();
+
+    const response = await fetch(`${base}/v2/checkout/orders/${orderId}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (response.status === 404) return null;
+
+    return handleResponse(response);
+  },
   capturePayment: async function capturePayment(orderId: string) {
     const accessToken = await generateAccessToken();
     const url = `${base}/v2/checkout/orders/${orderId}/capture`;

@@ -1,47 +1,52 @@
 'use client';
 
+import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Loader } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useFormStatus } from 'react-dom';
 import { useToast } from '@/hooks/use-toast';
 import { createOrder } from '@/lib/actions/order.actions';
 
 const PlaceOrderForm = () => {
   const router = useRouter();
   const { toast } = useToast();
+  const [isPlacing, setIsPlacing] = useState(false);
 
-  const handleSubmit = async (event: React.FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    setIsPlacing(true);
 
-    const res = await createOrder();
+    try {
+      const res = await createOrder();
 
-    if (!res.success) {
-      toast({ variant: 'destructive', description: res.message });
-    }
+      if (!res.success) {
+        toast({ variant: 'destructive', description: res.message });
+        setIsPlacing(false);
+      }
 
-    if (res.redirectTo) {
-      router.push(res.redirectTo);
+      // The button stays busy until the order's page opens
+      if (res.redirectTo) router.push(res.redirectTo);
+    } catch {
+      // The order may have been placed before the connection was lost
+      toast({
+        variant: 'destructive',
+        description:
+          'No answer from the shop. Please check your orders before you order again',
+      });
+      setIsPlacing(false);
     }
   };
 
-  const PlaceOrderButton = () => {
-    const { pending } = useFormStatus();
-    return (
-      <Button disabled={pending} className='w-full'>
-        {pending ? (
+  return (
+    <form onSubmit={handleSubmit} className='w-full'>
+      <Button disabled={isPlacing} className='w-full'>
+        {isPlacing ? (
           <Loader className='w-4 h-4 animate-spin' />
         ) : (
           <Check className='w-4 h-4' />
         )}{' '}
         Place Order
       </Button>
-    );
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className='w-full'>
-      <PlaceOrderButton />
     </form>
   );
 };

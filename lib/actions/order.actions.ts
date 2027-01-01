@@ -7,7 +7,9 @@ import { auth } from '@/auth';
 import { getMyCart } from './cart.actions';
 import { calcPrice, refreshCartItems } from '../cart';
 import { getUserById } from '../users';
-import { updateOrderToPaid } from '../orders';
+import { recordPayPalPayment, updateOrderToPaid } from '../orders';
+import { NotEnoughStock, releaseOrder, takeStock } from '../stock';
+import { paymentEnded } from '../unpaid-orders';
 import { assertAdmin, ownOrders, requireUserId } from '../auth-guard';
 import { insertOrderSchema } from '../validators';
 import { prisma } from '@/db/prisma';
@@ -60,17 +62,7 @@ export async function createOrder() {
 
     // Never charge for something else than the shopper was shown
     if (changed || Number(prices.totalPrice) !== Number(cart.totalPrice)) {
-      await prisma.cart.update({
-        where: { id: cart.id },
-        data: { items: items as Prisma.CartUpdateitemsInput[], ...prices },
-      });
-
-      return {
-        success: false,
-        message:
-          'Prices or stock have changed, so your cart was updated. Please check it before you order',
-        redirectTo: '/cart',
-      };
+      return updateChangedCart(cart.id, items);
     }
 
     // Create order object
@@ -81,35 +73,57 @@ export async function createOrder() {
       ...prices,
     });
 
-    // Create a transaction to create order and order items in database
-    const insertedOrderId = await prisma.$transaction(async (tx) => {
-      // Create order
-      const insertedOrder = await tx.order.create({ data: order });
-      // Create order items from the cart items
-      for (const item of items) {
-        await tx.orderItem.create({
+    // Everything happens, or nothing does
+    let insertedOrderId: string | null;
+    try {
+      insertedOrderId = await prisma.$transaction(async (tx) => {
+        // Empty the cart first. Placing the same order twice at the same moment
+        // waits here, and then finds another total
+        const { count } = await tx.cart.updateMany({
+          where: { id: cart.id, totalPrice: cart.totalPrice },
           data: {
-            ...item,
-            orderId: insertedOrder.id,
+            items: [],
+            totalPrice: 0,
+            taxPrice: 0,
+            shippingPrice: 0,
+            itemsPrice: 0,
           },
         });
-      }
-      // Clear cart
-      await tx.cart.update({
-        where: { id: cart.id },
-        data: {
-          items: [],
-          totalPrice: 0,
-          taxPrice: 0,
-          shippingPrice: 0,
-          itemsPrice: 0,
-        },
+        if (count === 0) return null;
+
+        await takeStock(tx, items);
+
+        const insertedOrder = await tx.order.create({
+          data: { ...order, stockTaken: true },
+        });
+        // Create order items from the cart items
+        for (const item of items) {
+          await tx.orderItem.create({
+            data: {
+              ...item,
+              orderId: insertedOrder.id,
+            },
+          });
+        }
+
+        return insertedOrder.id;
       });
+    } catch (error) {
+      if (!(error instanceof NotEnoughStock)) throw error;
 
-      return insertedOrder.id;
-    });
+      // Someone else just ordered it
+      const now = await refreshCartItems(items);
+      return updateChangedCart(cart.id, now.items);
+    }
 
-    if (!insertedOrderId) throw new UserError('Order not created');
+    if (!insertedOrderId) {
+      return {
+        success: false,
+        message:
+          'This cart was just ordered or changed. Please check your orders before you order again',
+        redirectTo: '/user/orders',
+      };
+    }
 
     return {
       success: true,
@@ -122,6 +136,20 @@ export async function createOrder() {
   }
 }
 
+async function updateChangedCart(id: string, items: CartItem[]) {
+  await prisma.cart.update({
+    where: { id },
+    data: { items: items as Prisma.CartUpdateitemsInput[], ...calcPrice(items) },
+  });
+
+  return {
+    success: false,
+    message:
+      'Prices or stock have changed, so your cart was updated. Please check it before you order',
+    redirectTo: '/cart',
+  };
+}
+
 // What the lists of orders show
 const orderRow = {
   id: true,
@@ -131,6 +159,7 @@ const orderRow = {
   paidAt: true,
   isDelivered: true,
   deliveredAt: true,
+  cancelledAt: true,
 };
 
 // Get order by id, if the user may see it
@@ -140,7 +169,7 @@ export async function getOrderById(orderId: string) {
       id: orderId,
       ...(await ownOrders()),
     },
-    omit: { userId: true, paymentResult: true },
+    omit: { userId: true, paymentResult: true, stockTaken: true },
     include: { orderitems: true },
   });
 
@@ -150,10 +179,15 @@ export async function getOrderById(orderId: string) {
 function assertCanPayWithPayPal(order: {
   isPaid: boolean;
   paymentMethod: string;
+  createdAt: Date;
+  cancelledAt: Date | null;
 }) {
   if (order.isPaid) throw new UserError('Order is already paid');
   if (order.paymentMethod !== 'PayPal') {
     throw new UserError("This order isn't paid with PayPal");
+  }
+  if (paymentEnded(order)) {
+    throw new UserError('The time to pay this order has ended');
   }
 }
 
@@ -174,9 +208,10 @@ export async function createPayPalOrder(orderId: string) {
     // Create paypal order
     const paypalOrder = await paypal.createOrder(Number(order.totalPrice));
 
-    // Update order with paypal order id, unless it was paid in the meantime
+    // Update order with paypal order id, unless it was paid or cancelled in
+    // the meantime
     const { count } = await prisma.order.updateMany({
-      where: { id: order.id, isPaid: false },
+      where: { id: order.id, isPaid: false, cancelledAt: null },
       data: {
         paymentResult: {
           id: paypalOrder.id,
@@ -186,7 +221,9 @@ export async function createPayPalOrder(orderId: string) {
         },
       },
     });
-    if (count === 0) throw new UserError('Order is already paid');
+    if (count === 0) {
+      throw new UserError('Order is already paid or cancelled');
+    }
 
     return {
       success: true,
@@ -223,36 +260,7 @@ export async function approvePayPalOrder(
 
     const captureData = await paypal.capturePayment(paypalId);
 
-    // From here PayPal may have the money, so log what goes wrong
-    try {
-      const capture = captureData?.purchase_units?.[0]?.payments?.captures?.[0];
-
-      // PayPal can complete its order while the money is still pending
-      if (
-        captureData?.id !== paypalId ||
-        captureData.status !== 'COMPLETED' ||
-        capture?.status !== 'COMPLETED'
-      ) {
-        throw new UserError(
-          'PayPal has not completed the payment. Please contact us before you pay again'
-        );
-      }
-
-      // Update order to paid
-      await updateOrderToPaid({
-        orderId: order.id,
-        currency: capture.amount?.currency_code,
-        paymentResult: {
-          id: captureData.id,
-          status: captureData.status,
-          email_address: captureData.payer?.email_address ?? '',
-          pricePaid: capture.amount?.value,
-        },
-      });
-    } catch (error) {
-      console.error('PayPal payment not used:', paypalId, 'order:', order.id, error);
-      throw error;
-    }
+    await recordPayPalPayment(order.id, paypalId, captureData);
 
     revalidatePath(`/order/${orderId}`);
 
@@ -388,6 +396,7 @@ export async function deleteOrder(id: string) {
   try {
     await assertAdmin();
 
+    await releaseOrder(id);
     await prisma.order.delete({ where: { id } });
 
     revalidatePath('/admin/orders');

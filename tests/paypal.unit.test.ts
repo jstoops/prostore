@@ -53,6 +53,23 @@ describe('PayPal client', () => {
     await expect(generateAccessToken()).rejects.toThrow('invalid_client');
   });
 
+  it('looks up an order, and finds nothing when PayPal does not know it', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'token-1' }))
+      .mockResolvedValueOnce(jsonResponse({ id: 'PAY-1', status: 'COMPLETED' }))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'token-1' }))
+      .mockResolvedValueOnce({ ...jsonResponse('', false), status: 404 })
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'token-1' }))
+      .mockResolvedValueOnce({ ...jsonResponse('down', false), status: 500 });
+
+    await expect(paypal.getOrder('PAY-1')).resolves.toMatchObject({ status: 'COMPLETED' });
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      'https://api-m.sandbox.paypal.com/v2/checkout/orders/PAY-1'
+    );
+    await expect(paypal.getOrder('PAY-1')).resolves.toBeNull();
+    await expect(paypal.getOrder('PAY-1')).rejects.toThrow('down');
+  });
+
   it('creates a capture order for the given price', async () => {
     fetchMock
       .mockResolvedValueOnce(jsonResponse({ access_token: 'token-1' }))

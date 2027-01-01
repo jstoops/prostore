@@ -114,8 +114,8 @@ Only the maintainer can see most of these. Tick each one that matches, and add a
 **GitHub:**
 
 - [ ] **Account:** two-factor authentication on, and unused tokens, keys and apps removed.
-- [ ] **A ruleset for `main`:** block force pushes and deletion, and require CI. `main` isn't
-  protected (checked 2026-12-24).
+- [ ] **A ruleset for `main`:** block force pushes and deletion, and require CI. The first two are
+  on, but no check is required yet (checked 2027-01-01).
 - [x] **Secret scanning and push protection:** on (checked 2026-12-24).
 - [ ] **Dependabot alerts:** on, and looked at. (Its automatic updates are off.)
 - [x] **Code scanning:** CodeQL, on pull requests, `main` and weekly (added 2026-12-24).

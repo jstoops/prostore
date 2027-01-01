@@ -9,6 +9,7 @@ jest.mock('@/db/prisma', () => ({
       delete: jest.fn(),
     },
     cart: { delete: jest.fn() },
+    order: { findMany: jest.fn().mockResolvedValue([]) },
   },
 }));
 

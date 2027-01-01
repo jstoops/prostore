@@ -15,8 +15,8 @@ Checked 2026-12-24, with the build fix and CI in place.
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm run test:coverage`) | 342 pass, 3 skipped (they need PayPal sandbox keys) |
-| Database tests (`npm run test:db`) | 34 pass, of which 2 are for known problems (F-01, F-02) |
+| Unit tests (`npm run test:coverage`) | 352 pass, 3 skipped (they need PayPal sandbox keys) |
+| Database tests (`npm run test:db`) | 52 pass |
 | Coverage of the files it measures | 99.2% lines and statements, 98.6% branches, 97.9% functions. Minimums: 98 / 98 / 90 / 95 |
 | Lint (`npm run lint`) | clean |
 | Types (`npm run typecheck`) | clean |
@@ -67,7 +67,7 @@ In priority order, except that the UAT script (task 8) can be done on the QA sit
 | 3 | [First package run](#3-first-package-run) | done |
 | 4 | [Security review and fixes](#4-security-review-and-fixes) | code reviewed 2026-12-24; all eight areas of the code done. The parts outside the code are to do |
 | 5 | [Test against a real PostgreSQL](#5-test-against-a-real-postgresql) | done |
-| 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | five fixed with task 4; orders and stock next |
+| 6 | [Fix the functionality issues](#6-fix-the-functionality-issues) | seven fixed; the cart and receipts (F-31, F-08) next |
 | 7 | [Test the important functionality](#7-test-the-important-functionality) | to do, with tasks 4 to 6 |
 | 8 | [Do the UAT script once](#8-do-the-uat-script-once) | to do on the QA site; required before production |
 | 9 | [Clean up](#9-clean-up) | to do |
@@ -153,7 +153,7 @@ sign-in, PayPal and email replaced. CI does it on every push, in **Database test
 
 - **They found two problems.** Two payments at the same moment for the same products could block each other, so one failed: fixed.
   Two first requests at the same moment make two carts: F-31.
-- **F-01 and F-02 have tests that are expected to fail** (`it.failing`). When one is fixed, CI fails until its test is changed to `it`.
+- **A known problem can have a test that is expected to fail** (`it.failing`). When it's fixed, CI fails until its test is changed to `it`.
 - **They only run on a local database** whose name ends with `_test`, from `TEST_DATABASE_URL`. They empty every table.
 - **Not covered:** Neon's own connection, which only the QA site uses.
 
@@ -166,15 +166,15 @@ PostgreSQL. "Read" means it was found in the code and still needs reproducing.
 
 | ID | Problem | How it was found | Fix |
 |---|---|---|---|
-| F-01 | Stock is checked when an order is placed, but only taken when it's paid. Two shoppers can still order the last one, and stock goes to -1 | Seen | Take the stock in the order's transaction, with an update that only matches when there is enough. Then cancel unpaid PayPal and Stripe orders after 24 hours, and put their stock back ([DD-25](architecture.md#design-decision-log)) |
-| F-02 | Sending Place Order twice makes two orders from one cart. The button never shows that it's busy, because `useFormStatus` doesn't work with `onSubmit` | Seen | Claim the cart in the transaction, and disable the button |
+| F-01 | **Fixed.** Stock was checked when an order was placed, but only taken when it was paid, so two shoppers could order the last one | Seen | Taken when the order is placed. Orders not paid online within 24 hours are cancelled ([DD-25](architecture.md#design-decision-log)) |
+| F-02 | **Fixed.** Sending Place Order twice made two orders from one cart, and the button never showed that it was busy | Seen | The cart is emptied first, and only once. The button is off until the order's page opens |
 | F-03 | **Fixed** with prices and quantities. If placing the order failed, the shopper saw nothing | Read | It's shown as a toast |
 | F-04 | Deleting a product removes its lines from past orders, and deleting an account removes its orders | Seen | Keep the orders: `onDelete: SetNull` or `Restrict`, with a migration |
 | F-05 | **Fixed** with payments. The webhook answered 500 to repeated events, charges without an order and bad signatures | Seen | 200 for what a retry can't help, 400 for a bad signature |
 | F-06 | **Fixed** with payments. The webhook recorded the amount paid in whole dollars | Seen | Dollars and cents |
 | F-07 | **Fixed** with payments. Each visit to an unpaid Stripe order started a new Stripe payment | Read | The payment's id is kept on the order, and used again |
 | F-08 | The receipt email isn't waited for. A failure is lost, and Vercel may stop the function before it's sent | Read | Wait for it, or use `after()`, and log a failure without failing the payment |
-| F-30 | If PayPal has the money but it's still pending, or the shop fails just then, the order stays unpaid and nothing corrects it later. It's only in the log | Read | A PayPal webhook for completed captures, which marks the order paid as Stripe's does |
+| F-30 | If PayPal has the money but it's still pending, or the shop fails just then, the order stays unpaid and only the daily job looks again, after 24 hours | Read | A PayPal webhook for completed captures, which marks the order paid as Stripe's does |
 
 **Shopping and accounts**
 
